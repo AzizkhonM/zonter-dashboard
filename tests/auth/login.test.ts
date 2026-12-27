@@ -31,7 +31,12 @@ describe("login", () => {
       redirectTo: "/dashboard",
     });
     const cookie = sessionCookie(response);
-    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+    expect(cookie).toMatchObject({
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+    });
     expect(await verifyToken(cookie!.value)).toEqual({
       userId: user.id,
       role: "USER",
@@ -101,9 +106,9 @@ describe("login", () => {
     await expect(login(post("not json"))).rejects.toThrow("SyntaxError");
   });
 
-  it("KNOWN ISSUE SEC-05: the cookie is not marked Secure", async () => {
+  it("marks the cookie Secure", async () => {
     await createUser();
     const response = await login(post({ email, password: PASSWORD }));
-    expect(sessionCookie(response)?.secure).toBeFalsy();
+    expect(sessionCookie(response)?.secure).toBe(true);
   });
 });

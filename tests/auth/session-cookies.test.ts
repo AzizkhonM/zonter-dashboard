@@ -124,6 +124,14 @@ describe("the session itself", () => {
 
   it("logout clears the cookie", async () => {
     const response = await logout();
-    expect(sessionCookie(response)).toMatchObject({ value: "", path: "/" });
+    expect(sessionCookie(response)).toEqual({
+      name: "token",
+      value: "",
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      expires: new Date(0),
+    });
   });
 });

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { signToken } from "@/lib/jwt";
+import { setSessionCookie } from "@/lib/session-cookie";
 import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
 import { notifyTelegram } from "@/lib/telegram";
@@ -85,12 +86,7 @@ export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
     redirectTo: user.role === "SUPER_ADMIN" ? "/admin" : "/dashboard",
   });
 
-  res.cookies.set("token", token, {
-    httpOnly: true,
-    secure: false, // LOCAL DEV
-    sameSite: "lax",
-    path: "/",
-  });
+  setSessionCookie(res.cookies, token);
 
   notifyTelegram(
     `🔐 <b>User logged in</b>\n\n` +

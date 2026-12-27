@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { signToken } from "@/lib/jwt";
+import { setSessionCookie } from "@/lib/session-cookie";
 import { notifyTelegram } from "@/lib/telegram";
 import { withSafeErrors } from "@/lib/safe-log";
 
@@ -87,12 +88,7 @@ export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
 
   const res = NextResponse.json({ success: true });
 
-  res.cookies.set("token", token, {
-    httpOnly: true,
-    secure: false,
-    sameSite: "lax",
-    path: "/",
-  });
+  setSessionCookie(res.cookies, token);
 
   notifyTelegram(
     `🆕 <b>New Zonter user verified</b>\n\n` +

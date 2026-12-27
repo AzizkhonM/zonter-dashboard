@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/jwt";
+import { setSessionCookie } from "@/lib/session-cookie";
 import { cookies } from "next/headers";
 import { notifyTelegram } from "@/lib/telegram";
 import { logError } from "@/lib/safe-log";
@@ -59,14 +60,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         role: dbUser.role,
       });
 
-      const cookieStore = await cookies();
-
-      cookieStore.set("token", token, {
-        httpOnly: true,
-        secure: false,
-        sameSite: "lax",
-        path: "/",
-      });
+      setSessionCookie(await cookies(), token);
 
       notifyTelegram(
         `🔐 <b>User logged in</b>\n\n` +

@@ -161,6 +161,35 @@ describe("starting Google sign-in", () => {
   });
 });
 
+// Auth.js follows the scheme of AUTH_URL. Our own cookie settings must not
+// change that.
+describe.each(["production", "development"])("Auth.js cookies in %s", (environment) => {
+  it.each([
+    ["http", "", "", false],
+    ["https", "__Host-", "__Secure-", true],
+  ])("keep their own names and settings over %s", async (scheme, host, prefix, secure) => {
+    vi.stubEnv("NODE_ENV", environment);
+    vi.stubEnv("AUTH_URL", `${scheme}://localhost:3000`);
+    const { response } = await startSignIn();
+    expect([...browserCookies.keys()].sort()).toEqual(
+      [
+        `${host}authjs.csrf-token`,
+        `${prefix}authjs.callback-url`,
+        `${prefix}authjs.pkce.code_verifier`,
+      ].sort()
+    );
+
+    const cookies = response.headers.getSetCookie();
+    expect(cookies.length).toBeGreaterThan(0);
+    for (const cookie of cookies) {
+      expect(cookie).toMatch(/; Path=\/;/);
+      expect(cookie).toMatch(/; HttpOnly;/);
+      expect(cookie).toMatch(/; SameSite=Lax/i);
+      expect(/; Secure/.test(cookie)).toBe(secure);
+    }
+  });
+});
+
 describe("returning from Google", () => {
   it("creates the user, our session cookie and a redirect", async () => {
     await startSignIn();
@@ -172,6 +201,12 @@ describe("returning from Google", () => {
     expect(await verifyToken(cookieJar.get("token")!.value)).toMatchObject({
       userId: user.id,
       role: "USER",
+    });
+    expect(cookieJar.values.get("token")!.options).toEqual({
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
     });
     expect(tokenRequest?.body.get("code")).toBe(authCode);
     expect(tokenRequest?.body.get("code_verifier")).toMatch(/^[\w-]{43}$/);

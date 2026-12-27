@@ -2,6 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken } from "@/lib/jwt";
 import { logError } from "@/lib/safe-log";
+import { clearSessionCookie } from "@/lib/session-cookie";
 
 const intlMiddleware = createMiddleware({
   locales: ["uz", "en", "ru"],
@@ -73,7 +74,7 @@ export default async function middleware(req: NextRequest) {
         isDashboardRoute || isAdminRoute
           ? NextResponse.redirect(new URL(`/${locale}/login`, req.url))
           : intlMiddleware(req);
-      response.cookies.delete("token");
+      clearSessionCookie(response.cookies);
       return response;
     }
   }

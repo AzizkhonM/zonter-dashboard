@@ -1,5 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as register } from "@/app/api/auth/register/route";
 import { verifyToken } from "@/lib/jwt";
@@ -45,6 +45,8 @@ async function sessionUser() {
   return verifyToken(cookieJar.get("token")!.value);
 }
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("Google sign-in", () => {
   it("creates an active account for a new email", async () => {
     expect(await googleSignIn()).toBe("/dashboard");
@@ -57,8 +59,9 @@ describe("Google sign-in", () => {
       password: "",
     });
     expect(await sessionUser()).toEqual({ userId: user.id, role: "USER" });
-    expect(cookieJar.values.get("token")!.options).toMatchObject({
+    expect(cookieJar.values.get("token")!.options).toEqual({
       httpOnly: true,
+      secure: true,
       sameSite: "lax",
       path: "/",
     });
@@ -116,9 +119,14 @@ describe("Google sign-in", () => {
     expect(await googleSignIn({ email_verified: false })).toBe("/admin");
   });
 
-  it("KNOWN ISSUE SEC-05: the cookie is not marked Secure", async () => {
+  it.each([
+    ["production", true],
+    [undefined, true],
+    ["development", false],
+  ])("with NODE_ENV %s the cookie has Secure: %s", async (environment, secure) => {
+    vi.stubEnv("NODE_ENV", environment);
     await googleSignIn();
-    expect(cookieJar.values.get("token")!.options!.secure).toBe(false);
+    expect(cookieJar.values.get("token")!.options!.secure).toBe(secure);
   });
 });
 

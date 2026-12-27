@@ -37,7 +37,12 @@ describe("email verification", () => {
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     expect(user.isActive).toBe(true);
     const cookie = sessionCookie(response);
-    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+    expect(cookie).toMatchObject({
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+    });
     expect(await verifyToken(cookie!.value)).toEqual({
       userId: user.id,
       role: "USER",
