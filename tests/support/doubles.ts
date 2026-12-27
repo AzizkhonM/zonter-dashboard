@@ -28,7 +28,21 @@ export const sendMail = vi.fn<
 export const fetchDouble =
   vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
 
+const afterTasks: (() => unknown)[] = [];
+
+/** Stands in for after() from next/server: the work waits for the test. */
+export const afterDouble = vi.fn<(task: () => unknown) => void>();
+
+/** Runs what Next.js would run once the response has been sent. */
+export async function runAfterResponse() {
+  for (const task of afterTasks.splice(0)) await task();
+}
+
 export function resetDoubles() {
+  afterTasks.length = 0;
+  afterDouble.mockReset().mockImplementation((task) => {
+    afterTasks.push(task);
+  });
   cookieJar.values.clear();
   sendMail.mockReset().mockResolvedValue(undefined);
   fetchDouble.mockReset().mockImplementation(async (input) => {
@@ -42,4 +56,15 @@ export function resetDoubles() {
 
 export function telegramIsDown() {
   fetchDouble.mockRejectedValue(new TypeError("fetch failed"));
+}
+
+/** Telegram never answers. Only the request's own abort signal can end it. */
+export function telegramHangs() {
+  fetchDouble.mockImplementation(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      })
+  );
 }

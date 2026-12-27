@@ -6,7 +6,12 @@ import { POST as resend } from "@/app/api/auth/resend-otp/route";
 import { POST as verify } from "@/app/api/auth/verify/route";
 import { verifyToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
-import { fetchDouble, sendMail, telegramIsDown } from "../support/doubles";
+import {
+  fetchDouble,
+  runAfterResponse,
+  sendMail,
+  telegramIsDown,
+} from "../support/doubles";
 import {
   createCode,
   createUser,
@@ -38,6 +43,7 @@ describe("email verification", () => {
       role: "USER",
     });
     expect(await prisma.emailVerification.count()).toBe(0);
+    await runAfterResponse();
     expect(fetchDouble).toHaveBeenCalledOnce();
 
     const loginResponse = await login(post({ email, password: PASSWORD }));
@@ -167,13 +173,20 @@ describe("known issues", () => {
     expect(sessionCookie(attacker)).toBeDefined();
   });
 
-  it("KNOWN ISSUE CODE-01: Telegram failure activates the user without signing in", async () => {
-    await createUser({ isActive: false });
+  it("activates, signs in and uses up the code when Telegram is down", async () => {
+    const user = await createUser({ isActive: false });
     await createCode(email, code);
     telegramIsDown();
-    await expect(verify(post({ email, code }))).rejects.toThrow("VERIFY_ERROR");
+    const response = await verify(post({ email, code }));
+    await runAfterResponse();
+    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(response.status).toBe(200);
+    expect(await verifyToken(sessionCookie(response)!.value)).toEqual({
+      userId: user.id,
+      role: "USER",
+    });
     expect((await prisma.user.findFirstOrThrow()).isActive).toBe(true);
-    expect(await prisma.emailVerification.count()).toBe(1);
+    expect(await prisma.emailVerification.count()).toBe(0);
   });
 
   it("KNOWN ISSUE I18N-04: resent emails are always in Uzbek", async () => {

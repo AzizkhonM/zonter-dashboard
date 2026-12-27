@@ -4,7 +4,12 @@ import type * as S3 from "@aws-sdk/client-s3";
 import type Nodemailer from "nodemailer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { cookieJar, fetchDouble } from "../support/doubles";
+import {
+  afterDouble,
+  cookieJar,
+  fetchDouble,
+  runAfterResponse,
+} from "../support/doubles";
 import {
   createCode,
   createUser,
@@ -70,6 +75,10 @@ beforeEach(() => {
   // Shared with this file, so reloading the app does not create new ones.
   vi.doMock("@/lib/prisma", () => ({ prisma }));
   vi.doMock("next/headers", () => ({ cookies: async () => cookieJar }));
+  vi.doMock("next/server", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("next/server")>()),
+    after: afterDouble,
+  }));
 
   vi.doMock("nodemailer", async () => {
     const { default: real } = await vi.importActual<{
@@ -197,6 +206,10 @@ describe("with MANUAL_TEST_MODE=1", () => {
 
     cookieJar.set("token", sessionCookie(loggedIn)!.value);
     expect((await (await me()).json()).user).toMatchObject({ email, name });
+
+    // One notification each; the check after every test proves none is sent.
+    expect(afterDouble).toHaveBeenCalledTimes(2);
+    await runAfterResponse();
   });
 
   it("refuses an organization logo and saves no request", async () => {
@@ -272,7 +285,7 @@ describe("without the flag", () => {
     });
   });
 
-  it("sends the same Telegram request", async () => {
+  it("sends the same Telegram request, with a time limit", async () => {
     const { sendTelegramMessage } = await import("@/lib/telegram");
     await sendTelegramMessage("hello");
 
@@ -286,6 +299,7 @@ describe("without the flag", () => {
           text: "hello",
           parse_mode: "HTML",
         }),
+        signal: expect.any(AbortSignal),
       }
     );
   });

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { signToken } from "@/lib/jwt";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { notifyTelegram } from "@/lib/telegram";
 import { withSafeErrors } from "@/lib/safe-log";
 
 function hashCode(code: string) {
@@ -75,14 +75,6 @@ export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
     data: { isActive: true },
   });
 
-  await sendTelegramMessage(
-    `🆕 <b>New Zonter user verified</b>\n\n` +
-      `👤 <b>Name:</b> ${user.name ?? "—"}\n` +
-      `📧 <b>Email:</b> ${user.email}\n` +
-      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
-      `🔑 <b>Provider:</b> Email & Password`
-  );
-
   // optional cleanup
   await prisma.emailVerification.delete({
     where: { id: record.id },
@@ -101,6 +93,14 @@ export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
     sameSite: "lax",
     path: "/",
   });
+
+  notifyTelegram(
+    `🆕 <b>New Zonter user verified</b>\n\n` +
+      `👤 <b>Name:</b> ${user.name ?? "—"}\n` +
+      `📧 <b>Email:</b> ${user.email}\n` +
+      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
+      `🔑 <b>Provider:</b> Email & Password`
+  );
 
   return res;
 });

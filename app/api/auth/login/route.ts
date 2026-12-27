@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { signToken } from "@/lib/jwt";
 import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { notifyTelegram } from "@/lib/telegram";
 import { withSafeErrors } from "@/lib/safe-log";
 
 function generateCode() {
@@ -85,20 +85,20 @@ export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
     redirectTo: user.role === "SUPER_ADMIN" ? "/admin" : "/dashboard",
   });
 
-  await sendTelegramMessage(
-    `🔐 <b>User logged in</b>\n\n` +
-      `👤 <b>Name:</b> ${user.name ?? "Unknown"}\n` +
-      `📧 <b>Email:</b> ${user.email}\n` +
-      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
-      `🔑 <b>Provider:</b> Email & Password`
-  );
-
   res.cookies.set("token", token, {
     httpOnly: true,
     secure: false, // LOCAL DEV
     sameSite: "lax",
     path: "/",
   });
+
+  notifyTelegram(
+    `🔐 <b>User logged in</b>\n\n` +
+      `👤 <b>Name:</b> ${user.name ?? "Unknown"}\n` +
+      `📧 <b>Email:</b> ${user.email}\n` +
+      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
+      `🔑 <b>Provider:</b> Email & Password`
+  );
 
   return res;
 });

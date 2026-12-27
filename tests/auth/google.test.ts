@@ -4,7 +4,12 @@ import { POST as login } from "@/app/api/auth/login/route";
 import { POST as register } from "@/app/api/auth/register/route";
 import { verifyToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
-import { cookieJar, telegramIsDown } from "../support/doubles";
+import {
+  cookieJar,
+  fetchDouble,
+  runAfterResponse,
+  telegramIsDown,
+} from "../support/doubles";
 import {
   createUser,
   PASSWORD,
@@ -82,6 +87,8 @@ describe("Google sign-in", () => {
     telegramIsDown();
     expect(await googleSignIn()).toBe("/dashboard");
     expect(cookieJar.get("token")).toBeDefined();
+    await runAfterResponse();
+    expect(fetchDouble).toHaveBeenCalledOnce();
   });
 
   it("does not allow password login to an account created by Google", async () => {

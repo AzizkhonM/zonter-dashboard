@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
 import { verifyToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
-import { fetchDouble, sendMail, telegramIsDown } from "../support/doubles";
+import {
+  fetchDouble,
+  runAfterResponse,
+  sendMail,
+  telegramIsDown,
+} from "../support/doubles";
 import {
   createCode,
   createUser,
@@ -31,6 +36,7 @@ describe("login", () => {
       userId: user.id,
       role: "USER",
     });
+    await runAfterResponse();
     expect(fetchDouble).toHaveBeenCalledOnce();
   });
 
@@ -78,12 +84,17 @@ describe("login", () => {
     expect(await prisma.emailVerification.count()).toBe(1);
   });
 
-  it("KNOWN ISSUE CODE-01: fails when Telegram is down", async () => {
-    await createUser();
+  it("still works when Telegram is down", async () => {
+    const user = await createUser();
     telegramIsDown();
-    await expect(login(post({ email, password: PASSWORD }))).rejects.toThrow(
-      "LOGIN_ERROR"
-    );
+    const response = await login(post({ email, password: PASSWORD }));
+    await runAfterResponse();
+    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(response.status).toBe(200);
+    expect(await verifyToken(sessionCookie(response)!.value)).toEqual({
+      userId: user.id,
+      role: "USER",
+    });
   });
 
   it("KNOWN ISSUE CODE-03: throws on a malformed body", async () => {

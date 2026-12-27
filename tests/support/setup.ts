@@ -51,6 +51,15 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => cookieJar };
 });
 
+// after() only works inside a running Next.js server.
+vi.mock("next/server", async (importOriginal) => {
+  const { afterDouble } = await import("./doubles");
+  return {
+    ...(await importOriginal<typeof import("next/server")>()),
+    after: afterDouble,
+  };
+});
+
 // The URL is passed explicitly, so Prisma cannot fall back to DATABASE_URL.
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");

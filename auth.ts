@@ -3,7 +3,7 @@ import Google from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/jwt";
 import { cookies } from "next/headers";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { notifyTelegram } from "@/lib/telegram";
 import { logError } from "@/lib/safe-log";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -54,19 +54,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         };
       }
 
-      // Telegram notification
-      try {
-        await sendTelegramMessage(
-          `🔐 <b>User logged in</b>\n\n` +
-            `👤 <b>Name:</b> ${dbUser.name ?? "Unknown"}\n` +
-            `📧 <b>Email:</b> ${dbUser.email}\n` +
-            `🆔 <b>User ID:</b> <code>${dbUser.id}</code>\n` +
-            `🔑 <b>Provider:</b> Google`
-        );
-      } catch (error) {
-        logError("TELEGRAM_NOTIFICATION_FAILED", error);
-      }
-
       const token = await signToken({
         userId: dbUser.id,
         role: dbUser.role,
@@ -80,6 +67,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         sameSite: "lax",
         path: "/",
       });
+
+      notifyTelegram(
+        `🔐 <b>User logged in</b>\n\n` +
+          `👤 <b>Name:</b> ${dbUser.name ?? "Unknown"}\n` +
+          `📧 <b>Email:</b> ${dbUser.email}\n` +
+          `🆔 <b>User ID:</b> <code>${dbUser.id}</code>\n` +
+          `🔑 <b>Provider:</b> Google`
+      );
 
       return dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
     },
