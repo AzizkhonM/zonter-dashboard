@@ -1,4 +1,8 @@
+import { MANUAL_TEST_MODE } from "@/lib/manual-test-mode";
+
 export async function sendTelegramMessage(message: string) {
+  if (MANUAL_TEST_MODE) return;
+
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
 
