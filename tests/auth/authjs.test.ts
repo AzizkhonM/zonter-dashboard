@@ -269,9 +269,9 @@ describe("Auth.js errors", () => {
       expect(fetchDouble).not.toHaveBeenCalled();
     });
 
-    // ZONTER never calls auth(), so this does not affect it today. Correct
-    // behaviour; next-auth beta.32 should fix it, then remove ".fails".
-    it.fails("KNOWN ISSUE SEC-03: auth() reports nobody signed in", async () => {
+    // Before next-auth beta.32, auth() returned an error object here, which looks
+    // like a signed-in user to a simple check. ZONTER does not call auth() today.
+    it("auth() reports nobody signed in", async () => {
       const { auth } = await withoutSecret();
       expect(await auth()).toBeNull();
     });
