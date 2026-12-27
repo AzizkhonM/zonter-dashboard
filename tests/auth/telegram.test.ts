@@ -19,6 +19,7 @@ import {
   PASSWORD,
   post,
   sessionCookie,
+  startRegistration,
   WRONG_CODE,
 } from "../support/helpers";
 import { captureLogs, expectNoneOf } from "../support/logs";
@@ -151,6 +152,7 @@ const flows: [string, () => Promise<void>][] = [
     "verification",
     async () => {
       const user = await createUser({ email, name, isActive: false });
+      await startRegistration(user);
       await createCode(email, code);
       const response = await verify(post({ email, code }));
       expect(response.status).toBe(200);
@@ -254,13 +256,13 @@ describe("no notification", () => {
   });
 
   it("for a wrong code", async () => {
-    await createUser({ email, isActive: false });
+    await startRegistration(await createUser({ email, isActive: false }));
     await createCode(email, code);
     expect((await verify(post({ email, code: WRONG_CODE }))).status).toBe(400);
   });
 
   it("for an expired code", async () => {
-    await createUser({ email, isActive: false });
+    await startRegistration(await createUser({ email, isActive: false }));
     await createCode(email, code, { expiresAt: new Date(Date.now() - 1000) });
     expect((await verify(post({ email, code }))).status).toBe(400);
   });

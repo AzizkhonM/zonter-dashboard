@@ -311,16 +311,25 @@
     "USER_EXISTS": "Foydalanuvchi allaqachon mavjud",
     "INVALID_CREDENTIALS": "Email yoki parol noto‘g‘ri",
     "SERVER_ERROR": "Server xatosi yuz berdi",
+    "INVALID_REQUEST": "Noto‘g‘ri so‘rov.",
+    "NAME_TOO_SHORT": "Ism 4 va undan koʻp belgidan iborat boʻlishi lozim",
+    "INVALID_EMAIL": "Email notoʻgʻri formatda",
+    "PASSWORD_TOO_SHORT": "Parol 8 va undan koʻp belgidan iborat boʻlishi lozim",
+    "PASSWORD_TOO_LONG": "Parol juda uzun. Qisqaroq parol tanlang",
     "existing_otp": "Tasdiqlash kodi emailingizga allaqachon yuborilgan",
     "new_otp": "Yangi tasdiqlash kodi emailingizga yuborildi",
     "verifyTitle": "Emailni tasdiqlash",
     "verifySubtitle": "Emailingizga yuborilgan kodni kiriting",
+    "verifyingEmail": "Tasdiqlanayotgan email:",
     "6-digitCode": "6 xonali kodni kiriting",
     "codeExpiresIn": "Quyidagi vaqt ichida faol: ",
     "blockedUntil": "Quyidagi vaqtgacha bloklandingiz: ",
     "resendCode": "Kodni qayta joʻnatish",
     "NO_VERIFICATION_FOUND": "Tasdiqlash so‘rovi topilmadi",
+    "REGISTRATION_SESSION_EXPIRED": "Ro‘yxatdan o‘tish sessiyasi muddati tugagan. Iltimos, qaytadan ro‘yxatdan o‘ting.",
     "TOO_MANY_ATTEMPTS": "Juda ko‘p urinish qilindi. 10 daqiqadan so‘ng qayta urinib ko‘ring.",
+    "CODE_LIMIT_HOUR": "Bir soatda ko‘pi bilan 5 ta kod yuboriladi. Iltimos, keyinroq urinib ko‘ring.",
+    "CODE_LIMIT_DAY": "24 soatda ko‘pi bilan 10 ta kod yuboriladi. Iltimos, keyinroq urinib ko‘ring.",
     "CODE_EXPIRED": "Kodning amal qilish muddati tugagan. Iltimos, yangisini so‘rang.",
     "INVALID_CODE": "Noto‘g‘ri kod. Iltimos, qayta urinib ko‘ring.",
     "or": "yoki",
@@ -330,6 +339,7 @@
       "nameNoNumbers": "Ism raqamlarni oʻz ichiga olmasligi lozim",
       "email": "Email notoʻgʻri formatda",
       "password": "Parol 8 va undan koʻp belgidan iborat boʻlishi lozim",
+      "passwordTooLong": "Parol juda uzun. Qisqaroq parol tanlang",
       "confirmPassword": "Parollar bir xil emas"
     }
   },
@@ -400,6 +410,7 @@
       "passwordSuccess": "Parol muvaffaqiyatli o‘zgartirildi",
       "passwordErrors": {
         "minLength": "Parol kamida 8 ta belgidan iborat bo‘lishi kerak",
+        "maxLength": "Parol juda uzun. Qisqaroq parol tanlang",
         "mismatch": "Yangi parollar mos kelmaydi",
         "current": "Joriy parol noto‘g‘ri"
       }

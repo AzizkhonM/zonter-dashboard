@@ -5,7 +5,7 @@ import { GET as me } from "@/app/api/auth/me/route";
 import { signToken } from "@/lib/jwt";
 import middleware from "@/middleware";
 import { cookieJar } from "../support/doubles";
-import { createUser, sessionCookie, signTestToken } from "../support/helpers";
+import { logoutRequest, createUser, sessionCookie, signTestToken } from "../support/helpers";
 
 const user = { userId: "user-1", role: "USER" } as const;
 const admin = { userId: "admin-1", role: "SUPER_ADMIN" } as const;
@@ -122,8 +122,27 @@ describe("the session itself", () => {
     expect((await me()).status).toBe(401);
   });
 
+  it.each(["cross-site", "same-site", "none", "", "Same-Origin", "other"])(
+    "logout refuses a request marked %j and keeps the user signed in",
+    async (site) => {
+      const response = await logout(logoutRequest(site));
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "FORBIDDEN" });
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+  );
+
+  it.each(["same-origin", undefined])(
+    "logout accepts a request marked %j",
+    async (site) => {
+      const response = await logout(logoutRequest(site));
+      expect(response.status).toBe(200);
+      expect(sessionCookie(response)?.value).toBe("");
+    }
+  );
+
   it("logout clears the cookie", async () => {
-    const response = await logout();
+    const response = await logout(logoutRequest());
     expect(sessionCookie(response)).toEqual({
       name: "token",
       value: "",

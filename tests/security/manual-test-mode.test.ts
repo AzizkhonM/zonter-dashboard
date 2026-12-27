@@ -17,6 +17,7 @@ import {
   post,
   sessionCookie,
   signTestToken,
+  startRegistration,
 } from "../support/helpers";
 import { captureLogs, expectNoneOf } from "../support/logs";
 
@@ -181,6 +182,7 @@ describe("with MANUAL_TEST_MODE=1", () => {
   it("stops resending a code at the email step", async () => {
     const logs = captureLogs();
     const { POST: resend } = await import("@/app/api/auth/resend-otp/route");
+    await startRegistration(await createUser({ email, isActive: false }));
 
     expect((await resend(post({ email }))).status).toBe(500);
     expect(logs.text()).toContain("MANUAL_TEST_EMAIL_DISABLED");
@@ -191,7 +193,7 @@ describe("with MANUAL_TEST_MODE=1", () => {
     const { POST: verify } = await import("@/app/api/auth/verify/route");
     const { POST: login } = await import("@/app/api/auth/login/route");
     const { GET: me } = await import("@/app/api/auth/me/route");
-    await createUser({ email, name, isActive: false });
+    await startRegistration(await createUser({ email, name, isActive: false }));
     await createCode(email, "482913");
 
     const verified = await verify(post({ email, code: "482913" }));

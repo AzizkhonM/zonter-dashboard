@@ -47,7 +47,7 @@ export default function DashboardShell({ children }: DashboardShellProps) {
         throw new Error("Logout failed");
       }
 
-      router.push("/login");
+      router.push(withLocale("/login"));
       router.refresh();
     } catch (error) {
       console.error("Logout error:", error);

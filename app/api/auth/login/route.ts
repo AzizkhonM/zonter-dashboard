@@ -1,23 +1,31 @@
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { hasLocale } from "next-intl";
 import { NextResponse } from "next/server";
+import { routing } from "@/i18n/routing";
 import { signToken } from "@/lib/jwt";
 import { setSessionCookie } from "@/lib/session-cookie";
-import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
+import {
+  canVerifyEmail,
+  requestCode,
+  withLockedUser,
+} from "@/lib/email-verification";
+import {
+  invalidRequest,
+  readTextFields,
+  rememberRegistration,
+} from "@/lib/pending-registration";
 import { notifyTelegram } from "@/lib/telegram";
 import { withSafeErrors } from "@/lib/safe-log";
 
-function generateCode() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-function hashCode(code: string) {
-  return crypto.createHash("sha256").update(code).digest("hex");
-}
-
 export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
-  const { email, password, locale } = await req.json();
+  const body = await readTextFields(req, ["email", "password"], ["locale"]);
+  if (body instanceof Response) return body;
+  const { email, password, locale } = body;
+  if (locale !== undefined && !hasLocale(routing.locales, locale)) {
+    return invalidRequest();
+  }
 
   const user = await prisma.user.findUnique({ where: { email } });
 
@@ -33,46 +41,32 @@ export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
 
   // isActive tekshiruvi valid dan keyin — avval parolni tekshir
   if (!user.isActive) {
-    // So'nggi OTP ni tekshir
-    const last = await prisma.emailVerification.findFirst({
-      where: { email },
-      orderBy: { createdAt: "desc" },
-    });
+    const result = await withLockedUser({ id: user.id }, async (tx, account) =>
+      canVerifyEmail(account) && account.password === user.password
+        ? requestCode(tx, account)
+        : null
+    );
 
-    if (last && last.expiresAt > new Date()) {
-      // Hali muddati o'tmagan OTP bor
-      return NextResponse.json(
-        {
-          error: "Email not verified",
-          code: "EMAIL_NOT_VERIFIED",
-          toast: "existing_otp",
-        },
-        { status: 403 }
-      );
+    if (result?.status === "limited") {
+      return NextResponse.json({ error: result.error }, { status: 429 });
+    }
+    if (result?.status === "issued") {
+      await sendVerificationEmail(user.email, result.code, locale);
     }
 
-    // Muddati o'tgan → yangi OTP
-    const code = generateCode();
-
-    await prisma.emailVerification.create({
-      data: {
-        email,
-        codeHash: hashCode(code),
-        expiresAt: new Date(Date.now() + 1 * 60 * 1000),
-        attempts: 0,
-      },
-    });
-
-    await sendVerificationEmail(email, code, locale as "uz" | "en" | "ru");
-
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         error: "Email not verified",
         code: "EMAIL_NOT_VERIFIED",
-        toast: "new_otp",
+        ...(result && {
+          toast: result.status === "issued" ? "new_otp" : "existing_otp",
+        }),
       },
       { status: 403 }
     );
+    // The password was correct, so this browser may continue the registration.
+    if (result) await rememberRegistration(res, user);
+    return res;
   }
 
   const token = await signToken({

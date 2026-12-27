@@ -25,3 +25,18 @@ export function setSessionCookie(cookies: CookieWriter, token: string) {
 export function clearSessionCookie(cookies: CookieWriter) {
   cookies.set(NAME, "", { ...attributes(), expires: new Date(0) });
 }
+
+/** Shows which browser started a registration. It is never a login. */
+export const PENDING_REGISTRATION_COOKIE = "pending_registration";
+
+export function setPendingRegistrationCookie(
+  cookies: CookieWriter,
+  token: string,
+  maxAge: number
+) {
+  cookies.set(PENDING_REGISTRATION_COOKIE, token, {
+    ...attributes(),
+    path: "/api/auth", // Only the sign-in routes need it.
+    maxAge,
+  });
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
+import { isPasswordTooLong } from "@/lib/account-rules";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
 import { logError } from "@/lib/safe-log";
@@ -27,7 +28,6 @@ export async function PATCH(req: Request) {
     }
 
     if (
-      currentPassword.length < 8 ||
       newPassword.length < 8 ||
       confirmPassword.length < 8
     ) {
@@ -35,6 +35,10 @@ export async function PATCH(req: Request) {
         { error: "PASSWORD_TOO_SHORT" },
         { status: 400 }
       );
+    }
+
+    if (isPasswordTooLong(newPassword)) {
+      return NextResponse.json({ error: "PASSWORD_TOO_LONG" }, { status: 400 });
     }
 
     if (newPassword !== confirmPassword) {

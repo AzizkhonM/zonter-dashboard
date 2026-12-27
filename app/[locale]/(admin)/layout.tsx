@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Link } from "@/i18n/navigation";
-import { usePathname, useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { usePathname } from "next/navigation";
 import AdminLang from "@/components/AdminLang";
 
 interface AdminLayoutProps {

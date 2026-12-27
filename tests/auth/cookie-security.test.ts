@@ -1,12 +1,30 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { NextRequest } from "next/server";
+import { SignJWT, UnsecuredJWT } from "jose";
+import { NextRequest, NextResponse } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
+import { GET as me } from "@/app/api/auth/me/route";
+import { POST as otpExpiry } from "@/app/api/auth/otp-expiry/route";
+import { POST as register } from "@/app/api/auth/register/route";
+import { POST as resend } from "@/app/api/auth/resend-otp/route";
 import { POST as verify } from "@/app/api/auth/verify/route";
+import { signToken, verifyToken } from "@/lib/jwt";
+import { getSession } from "@/lib/page-auth";
+import { deriveKey, rememberRegistration } from "@/lib/pending-registration";
 import middleware from "@/middleware";
-import { createCode, createUser, PASSWORD, post } from "../support/helpers";
+import { cookieJar } from "../support/doubles";
+import {
+  createCode,
+  createUser,
+  keepRegistration,
+  PASSWORD,
+  post,
+  sessionCookie,
+  logoutRequest,
+  startRegistration,
+} from "../support/helpers";
 
 // Google sign-in is covered in google.test.ts and authjs.test.ts.
 
@@ -26,13 +44,13 @@ const signsIn = {
     return login(post({ email, password: PASSWORD }));
   },
   "email verification": async () => {
-    await createUser({ isActive: false });
+    await startRegistration(await createUser({ isActive: false }));
     await createCode(email, code);
     return verify(post({ email, code }));
   },
 };
 const signsOut = {
-  logout: () => logout(),
+  logout: () => logout(logoutRequest()),
   "a bad cookie on a public page": () => visit("/organization/abc"),
   "a bad cookie on a protected page": () => visit("/dashboard"),
 };
@@ -76,6 +94,110 @@ describe.each(environments)("with NODE_ENV %j", (environment, secure) => {
   });
 });
 
+describe("the registration cookie", () => {
+  const PENDING = "pending_registration";
+  const body = { email, password: PASSWORD, name: "New Player", locale: "en" };
+
+  it.each(environments)("with NODE_ENV %j has exact settings", async (environment, secure) => {
+    vi.stubEnv("NODE_ENV", environment);
+    const registered = await register(post(body));
+    expect(registered.headers.getSetCookie()).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^${PENDING}=[\\w-]+\\.[\\w-]+\\.[\\w-]+; Path=/api/auth; Expires=[^;]+; Max-Age=3600;${secure} HttpOnly; SameSite=lax$`
+        )
+      ),
+    ]);
+
+    keepRegistration(registered);
+    await createCode(email, code);
+    const verified = await verify(post({ email, code }));
+    expect(verified.status).toBe(200);
+    // It may belong to a newer registration by now: see pending-cookie.test.ts.
+    expect(cookiesNamed(verified, PENDING)).toEqual([]);
+  });
+
+  async function pendingToken(user: { id: string; password: string }) {
+    const response = NextResponse.json({});
+    await rememberRegistration(response, user);
+    return response.cookies.get(PENDING)!.value;
+  }
+
+  it("is never accepted as a login", async () => {
+    // An active administrator would be the worst case.
+    const token = await pendingToken(await createUser({ role: "SUPER_ADMIN" }));
+    await expect(verifyToken(token)).rejects.toThrow("signature verification failed");
+
+    cookieJar.set("token", token);
+    expect(await getSession()).toBeNull();
+    expect((await me()).status).toBe(401);
+    for (const path of ["/dashboard", "/admin"]) {
+      const response = await visit(path, token);
+      expect(response.headers.get("location")).toMatch(/\/uz\/login$/);
+      expect(sessionCookie(response)?.value).toBe("");
+    }
+  });
+
+  it("contains only the account id and a keyed fingerprint", async () => {
+    const user = await createUser({ isActive: false });
+    const payload = JSON.parse(
+      Buffer.from((await pendingToken(user)).split(".")[1], "base64url").toString()
+    );
+    expect(payload).toEqual({
+      sub: user.id,
+      aud: "pending-registration",
+      registration: expect.stringMatching(/^[0-9a-f]{64}$/),
+      iat: expect.any(Number),
+      exp: payload.iat + 3600,
+    });
+  });
+
+  it("is refused unless we signed it for this account and it is still valid", async () => {
+    const user = await createUser({ isActive: false });
+    const other = await createUser({ email: "other@zonter.test", isActive: false });
+    await createCode(email, code);
+    const good = await pendingToken(user);
+    const [header, payload, signature] = good.split(".");
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const sign = (change: object, key: Uint8Array, alg = "HS256") =>
+      new SignJWT({ ...claims, ...change }).setProtectedHeader({ alg }).sign(key);
+    const rightKey = deriveKey("pending-registration");
+    const loginKey = new TextEncoder().encode(process.env.JWT_SECRET);
+    const past = Math.floor(Date.now() / 1000) - 60;
+
+    const refused = {
+      "a login token": await signToken({ userId: user.id, role: "USER" }),
+      "the login key": await sign({}, loginKey),
+      "another key": await sign({}, deriveKey("something-else")),
+      "no signature": new UnsecuredJWT(claims).encode(),
+      "a changed account": [
+        header,
+        Buffer.from(JSON.stringify({ ...claims, sub: other.id })).toString("base64url"),
+        signature,
+      ].join("."),
+      "another algorithm": await sign({}, Buffer.concat([rightKey, rightKey]), "HS512"),
+      expired: await sign({ exp: past }, rightKey),
+      "no expiry": await sign({ exp: undefined }, rightKey),
+      "another audience": await sign({ aud: "session" }, rightKey),
+      "another account": await pendingToken(other),
+      "an old password": await pendingToken({ ...user, password: "old" }),
+      nonsense: "not-a-token",
+    };
+    for (const [name, token] of Object.entries(refused)) {
+      cookieJar.set(PENDING, token);
+      for (const route of [verify, resend, otpExpiry]) {
+        const response = await route(post({ email, code }));
+        expect(response.status, name).toBe(401);
+        expect(await response.json(), name).toEqual({ error: "REGISTRATION_SESSION_EXPIRED" });
+        expect(response.headers.getSetCookie(), name).toEqual([]);
+      }
+    }
+
+    cookieJar.set(PENDING, good);
+    expect((await verify(post({ email, code }))).status).toBe(200);
+  });
+});
+
 describe("the language cookie", () => {
   it("is not affected when the login cookie is cleared", async () => {
     const without = cookiesNamed(await visit("/en", ""), "NEXT_LOCALE");
@@ -88,7 +210,7 @@ describe("the language cookie", () => {
   });
 
   it("is not affected by logout", async () => {
-    expect((await logout()).headers.getSetCookie()).toHaveLength(1);
+    expect((await logout(logoutRequest())).headers.getSetCookie()).toHaveLength(1);
   });
 });
 

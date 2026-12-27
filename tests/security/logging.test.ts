@@ -33,11 +33,14 @@ import {
 } from "../support/doubles";
 import {
   createUser,
+  keepRegistration,
   lastEmailedCode,
+  passTime,
   PASSWORD,
   post,
   sessionCookie,
   signTestToken,
+  startRegistration,
 } from "../support/helpers";
 import { captureLogs, expectNoneOf } from "../support/logs";
 
@@ -150,7 +153,9 @@ describe("/api/auth/me", () => {
 
 it("logs no secrets while registering, verifying and logging in", async () => {
   const logs = captureLogs();
-  await register(post({ email, password: PASSWORD, name: "Private Name", locale: "en" }));
+  const registered = keepRegistration(
+    await register(post({ email, password: PASSWORD, name: "Private Name", locale: "en" }))
+  );
   const code = lastEmailedCode();
   await verify(post({ email, code: "000000" }));
   const verified = await verify(post({ email, code }));
@@ -167,6 +172,7 @@ it("logs no secrets while registering, verifying and logging in", async () => {
     hash: user.password!,
     verifyToken: sessionCookie(verified)!.value,
     loginToken: sessionCookie(loggedIn)!.value,
+    registrationCookie: registered.headers.get("set-cookie")!.split(/[=;]/)[1],
   });
 });
 
@@ -177,13 +183,26 @@ describe("failures", () => {
     ["register", register, "REGISTER_ERROR"],
     ["resend-otp", resend, "RESEND_OTP_ERROR"],
     ["otp-expiry", otpExpiry, "OTP_EXPIRY_ERROR"],
-  ])("%s does not log a malformed body", async (_name, route, event) => {
+  ])("%s logs no part of a request body", async (_name, route, event) => {
     // JSON.parse quotes the start of the body in its error message.
     const logs = captureLogs();
-    await logs.run(() => route(post("hunter2")));
+    const response = await logs.run(() => route(post("hunter2")));
+    expect(response?.status).toBe(400);
+    expect(logs.lines).toEqual([]);
+
+    // Unexpected errors are still logged, but without private details.
+    const broken = new Request(post({}), {
+      body: new ReadableStream({
+        pull() {
+          throw hostileError();
+        },
+      }),
+      duplex: "half",
+    } as RequestInit);
+    await logs.run(() => route(broken));
+    expect(logs.lines).toHaveLength(1);
     expect(logs.text()).toContain(event);
-    expect(logs.text()).toContain("SyntaxError");
-    expectNoneOf(logs.text(), { body: "hunter2" });
+    expectNoneOf(logs.text(), secrets);
   });
 
   const request = () => post({});
@@ -215,7 +234,9 @@ describe("failures", () => {
   it("does not log mail server details", async () => {
     sendMail.mockRejectedValue(hostileError());
     const logs = captureLogs();
-    await logs.run(() => register(post({ email, password: PASSWORD, name: "A" })));
+    await logs.run(() => register(post({ email, password: PASSWORD, name: "Anna" })));
+    await startRegistration(await prisma.user.findUniqueOrThrow({ where: { email } }));
+    await passTime();
     await logs.run(() => resend(post({ email })));
     expect(logs.text()).toContain("REGISTER_ERROR");
     expect(logs.text()).toContain("RESEND_OTP_ERROR");

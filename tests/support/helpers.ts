@@ -1,11 +1,13 @@
-import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
 import { SignJWT } from "jose";
-import type { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { hashCode } from "@/lib/email-verification";
+import { rememberRegistration } from "@/lib/pending-registration";
 import { prisma } from "@/lib/prisma";
 import type { JwtPayload } from "@/lib/jwt";
-import { sendMail } from "./doubles";
+import { PENDING_REGISTRATION_COOKIE } from "@/lib/session-cookie";
+import { cookieJar, sendMail } from "./doubles";
 
 export const PASSWORD = "correct-horse-battery";
 export const WRONG_CODE = "000000"; // Real codes start at 100000.
@@ -15,6 +17,13 @@ export function post(body: unknown) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+export function logoutRequest(site?: string) {
+  return new Request("http://localhost:3000/api/auth/logout", {
+    method: "POST",
+    headers: site === undefined ? {} : { "Sec-Fetch-Site": site },
   });
 }
 
@@ -30,19 +39,52 @@ export async function createUser(data: Partial<Prisma.UserCreateInput> = {}) {
   });
 }
 
-export function createCode(
+/** Saves a code as the app would. Create its user first. */
+export async function createCode(
   email: string,
   code: string,
   data: Partial<Prisma.EmailVerificationCreateInput> = {}
 ) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
   return prisma.emailVerification.create({
     data: {
       email,
-      codeHash: createHash("sha256").update(code).digest("hex"),
+      codeHash: hashCode(user, code),
       expiresAt: new Date(Date.now() + 60_000),
       ...data,
     },
   });
+}
+
+/** Moves every saved code into the past, as if this much time had gone by. */
+export async function passTime(milliseconds = 61_000) {
+  const earlier = (date: Date) => new Date(date.getTime() - milliseconds);
+  for (const record of await prisma.emailVerification.findMany()) {
+    await prisma.emailVerification.update({
+      where: { id: record.id },
+      data: {
+        createdAt: earlier(record.createdAt),
+        expiresAt: earlier(record.expiresAt),
+        blockedUntil: record.blockedUntil && earlier(record.blockedUntil),
+      },
+    });
+  }
+}
+
+/** Keeps the registration cookie from a response, as the browser would. */
+export function keepRegistration<T extends Response>(response: T) {
+  const cookie = (response as unknown as NextResponse).cookies.get(
+    PENDING_REGISTRATION_COOKIE
+  );
+  if (cookie) cookieJar.set(cookie.name, cookie.value);
+  return response;
+}
+
+/** Makes this the browser in which the user registered. */
+export async function startRegistration(user: Pick<User, "id" | "password">) {
+  const response = NextResponse.json({});
+  await rememberRegistration(response, user);
+  keepRegistration(response);
 }
 
 /** Reads the six-digit code from the most recent email. */

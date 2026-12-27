@@ -311,16 +311,25 @@
     "USER_EXISTS": "User already exists",
     "INVALID_CREDENTIALS": "Invalid email or password",
     "SERVER_ERROR": "A server error occurred",
+    "INVALID_REQUEST": "Invalid request.",
+    "NAME_TOO_SHORT": "Name must contain at least 4 characters",
+    "INVALID_EMAIL": "Invalid email format",
+    "PASSWORD_TOO_SHORT": "Password must contain at least 8 characters",
+    "PASSWORD_TOO_LONG": "Password is too long. Please choose a shorter one",
     "existing_otp": "Verification code was already sent to your email",
     "new_otp": "New verification code sent to your email",
     "verifyTitle": "Verify email",
     "verifySubtitle": "Enter code sent to your email",
+    "verifyingEmail": "Verifying email:",
     "6-digitCode": "Enter 6-digit code",
     "codeExpiresIn": "Code expires in: ",
     "blockedUntil": "Blocked until:  ",
     "resendCode": "Resend code",
     "NO_VERIFICATION_FOUND": "No verification request found",
+    "REGISTRATION_SESSION_EXPIRED": "Your registration session has expired. Please register again.",
     "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 10 minutes.",
+    "CODE_LIMIT_HOUR": "Only 5 codes can be sent per hour. Please try again later.",
+    "CODE_LIMIT_DAY": "Only 10 codes can be sent in 24 hours. Please try again later.",
     "CODE_EXPIRED": "The code has expired. Please request a new one.",
     "INVALID_CODE": "Invalid code. Please try again.",
     "or": "or",
@@ -330,6 +339,7 @@
       "nameNoNumbers": "Name should not contain numbers",
       "email": "Invalid email format",
       "password": "Password must contain at least 8 characters",
+      "passwordTooLong": "Password is too long. Please choose a shorter one",
       "confirmPassword": "Passwords do not match"
     }
   },
@@ -400,6 +410,7 @@
       "passwordSuccess": "Password changed successfully",
       "passwordErrors": {
         "minLength": "Password must be at least 8 characters long",
+        "maxLength": "Password is too long. Please choose a shorter one",
         "mismatch": "New passwords do not match",
         "current": "Current password is incorrect"
       }

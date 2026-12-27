@@ -1,39 +1,47 @@
-import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
+import {
+  canVerifyEmail,
+  requestCode,
+  withLockedUser,
+} from "@/lib/email-verification";
+import {
+  readRegistration,
+  readTextFields,
+  registrationExpired,
+} from "@/lib/pending-registration";
 import { logError } from "@/lib/safe-log";
-
-function generateCode() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-function hashCode(code: string) {
-  return crypto.createHash("sha256").update(code).digest("hex");
-}
 
 export async function POST(req: Request) {
   try {
-    const { email } = await req.json();
+    const body = await readTextFields(req, ["email"]);
+    if (body instanceof Response) return body;
+    const { email } = body;
 
-    const code = generateCode();
+    const registration = await readRegistration();
+    const result =
+      registration &&
+      (await withLockedUser({ id: registration.userId }, async (tx, account) =>
+        canVerifyEmail(account) &&
+        account.email === email &&
+        registration.isFor(account)
+          ? requestCode(tx, account)
+          : null
+      ));
 
-    // Yangi OTP yaratish
-    await prisma.emailVerification.create({
-      data: {
-        email,
-        codeHash: hashCode(code),
-        expiresAt: new Date(Date.now() + 1 * 60 * 1000),
-        attempts: 0,
-      },
-    });
+    if (!result) return registrationExpired();
+    if (result.status !== "issued") {
+      const error =
+        result.status === "limited" ? result.error : "existing_otp";
+      return NextResponse.json({ error }, { status: 429 });
+    }
 
-    await sendVerificationEmail(email, code, "uz");
+    await sendVerificationEmail(email, result.code, "uz");
 
     return NextResponse.json({
       success: true,
       toast: "new_otp",
-      expiresAt: new Date(Date.now() + 1 * 60 * 1000),
+      expiresAt: result.expiresAt,
     });
   } catch (err) {
     logError("RESEND_OTP_ERROR", err);
