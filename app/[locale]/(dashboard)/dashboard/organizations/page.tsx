@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { verifyToken } from "@/lib/jwt";
+import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
 import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
@@ -21,27 +20,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function OrganizationsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+export default async function OrganizationsPage({
+  params,
+}: ProtectedPageProps) {
+  const { userId } = await requireSession(params);
 
   const getTranslationKey = (
     options: readonly { value: string; translationKey: string }[],
     value: string | null,
   ) => options.find((option) => option.value === value)?.translationKey;
 
-  if (!token) {
-    return <div>Not authorized</div>;
-  }
-
   try {
-    const payload = await verifyToken(token);
-    const userId = payload.userId as string;
-
-    if (!userId) {
-      return <div>Invalid token</div>;
-    }
-
     const t = await getTranslations("Dashboard.organizations");
     const tCommon = await getTranslations("common");
 

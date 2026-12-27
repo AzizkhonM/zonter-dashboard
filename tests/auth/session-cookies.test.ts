@@ -30,9 +30,10 @@ const badTokens = {
 };
 const badKinds = Object.keys(badTokens) as (keyof typeof badTokens)[];
 const publicPages = ["/", "/en", "/ru", "/organization/abc"];
+const authPages = ["/login", "/en/login", "/register", "/ru/register/verify"];
 
 describe("pages without a cookie", () => {
-  it.each([...publicPages, "/login", "/register"])("%s is open", async (path) => {
+  it.each([...publicPages, ...authPages])("%s is open", async (path) => {
     expect((await visit(path)).redirect).toBeNull();
   });
 
@@ -50,14 +51,24 @@ describe("pages with a valid cookie", () => {
     const token = await signToken(user);
     expect((await visit("/", token)).redirect).toBeNull();
     expect((await visit("/dashboard", token)).redirect).toBeNull();
-    expect((await visit("/admin", token)).redirect).toBe("/uz/login");
+    expect((await visit("/admin", token)).redirect).toBe("/uz/dashboard");
     expect((await visit("/login", token)).redirect).toBe("/uz/dashboard");
   });
+
+  it.each([...publicPages, "/dashboard", "/admin", "/login"])(
+    "%s never clears it",
+    async (path) => {
+      for (const session of [user, admin]) {
+        const { clearsCookie } = await visit(path, await signToken(session));
+        expect(clearsCookie).toBe(false);
+      }
+    }
+  );
 
   it("lets an administrator open admin, but not the user dashboard", async () => {
     const token = await signToken(admin);
     expect((await visit("/admin", token)).redirect).toBeNull();
-    expect((await visit("/dashboard", token)).redirect).toBe("/uz/login");
+    expect((await visit("/dashboard", token)).redirect).toBe("/uz/admin");
     expect((await visit("/en/login", token)).redirect).toBe("/en/admin");
   });
 });
@@ -74,12 +85,13 @@ describe.each(badKinds)("pages with an %s cookie", (kind) => {
     });
   });
 
-  // This is the correct behaviour, but the middleware does not do it yet, so the
-  // tests are expected to fail. Step 4 fixes it; then remove ".fails".
-  it.fails.each(publicPages)(
-    "KNOWN ISSUE SES-01: public page %s stays open",
+  it.each([...publicPages, ...authPages])(
+    "page %s stays open and clears the cookie",
     async (path) => {
-      expect((await visit(path, await badTokens[kind]())).redirect).toBeNull();
+      expect(await visit(path, await badTokens[kind]())).toEqual({
+        redirect: null,
+        clearsCookie: true,
+      });
     }
   );
 });

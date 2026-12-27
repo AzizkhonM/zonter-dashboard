@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
 import ProfileClient from "./ProfileClient";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,6 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function ProfilePage() {
+export default async function ProfilePage({ params }: ProtectedPageProps) {
+  await requireSession(params);
+
   return <ProfileClient />;
 }
