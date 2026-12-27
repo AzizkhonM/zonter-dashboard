@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { cookies } from "next/headers";
 
 export async function GET() {
@@ -88,7 +89,7 @@ export async function GET() {
       organizations: result,
     });
   } catch (error) {
-    console.error("GET ADMIN ORGANIZATIONS ERROR:", error);
+    logError("GET_ADMIN_ORGANIZATIONS_ERROR", error);
 
     return NextResponse.json(
       { error: "SERVER_ERROR" },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { cookies } from "next/headers";
 import { sendOrganizationEmail } from "@/lib/organization-email";
 
@@ -97,7 +98,7 @@ export async function GET(_request: Request, { params }: Params) {
       organization,
     });
   } catch (error) {
-    console.error("GET ADMIN ORGANIZATION ERROR:", error);
+    logError("GET_ADMIN_ORGANIZATION_ERROR", error);
 
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
@@ -297,7 +298,7 @@ export async function PATCH(request: Request, { params }: Params) {
         });
       }
     } catch (error) {
-      console.error("ORGANIZATION STATUS NOTIFICATION ERROR:", error);
+      logError("ORGANIZATION_STATUS_NOTIFICATION_ERROR", error);
     }
 
     // =========================================================
@@ -326,7 +327,7 @@ export async function PATCH(request: Request, { params }: Params) {
         });
       }
     } catch (error) {
-      console.error("ORGANIZATION STATUS EMAIL ERROR:", error);
+      logError("ORGANIZATION_STATUS_EMAIL_ERROR", error);
     }
 
     // =========================================================
@@ -344,7 +345,7 @@ export async function PATCH(request: Request, { params }: Params) {
       },
     });
   } catch (error) {
-    console.error("PATCH ADMIN ORGANIZATION ERROR:", error);
+    logError("PATCH_ADMIN_ORGANIZATION_ERROR", error);
 
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }

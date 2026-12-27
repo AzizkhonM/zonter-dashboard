@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(req: Request) {
@@ -50,7 +51,7 @@ export async function PATCH(req: Request) {
       user,
     });
   } catch (error) {
-    console.error("Profile update error:", error);
+    logError("PROFILE_UPDATE_ERROR", error);
 
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { sendOrganizationEmail } from "@/lib/organization-email";
 
 function createSlugBase(name: string) {
@@ -177,7 +178,7 @@ export async function POST(
             reason: updatedRequest.reviewNote,
           });
         } catch (error) {
-          console.error("REJECT ORGANIZATION EMAIL ERROR:", error);
+          logError("REJECT_ORGANIZATION_EMAIL_ERROR", error);
         }
       }
 
@@ -321,7 +322,7 @@ export async function POST(
           type: "APPROVED",
         });
       } catch (error) {
-        console.error("APPROVE ORGANIZATION EMAIL ERROR:", error);
+        logError("APPROVE_ORGANIZATION_EMAIL_ERROR", error);
       }
     }
 
@@ -340,7 +341,7 @@ export async function POST(
       },
     });
   } catch (error) {
-    console.error("REVIEW ORGANIZATION REQUEST ERROR:", error);
+    logError("REVIEW_ORGANIZATION_REQUEST_ERROR", error);
 
     if (error instanceof Error) {
       if (error.message === "REQUEST_NOT_FOUND") {

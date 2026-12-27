@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 
 export async function PATCH(req: Request) {
   try {
@@ -89,7 +90,7 @@ export async function PATCH(req: Request) {
       updatedAt: updatedUser.updatedAt,
     });
   } catch (error) {
-    console.error("Password update error:", error);
+    logError("PASSWORD_UPDATE_ERROR", error);
 
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -380,7 +381,7 @@ export default async function Dashboard() {
       </div>
     );
   } catch (error) {
-    console.error("Token verification failed:", error);
+    logError("DASHBOARD_PAGE_ERROR", error);
     return <div>Invalid token</div>;
   }
 }

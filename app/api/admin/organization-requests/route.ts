@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 
 export async function GET() {
   try {
@@ -85,10 +86,7 @@ export async function GET() {
       requests,
     });
   } catch (error) {
-    console.error(
-      "GET ORGANIZATION REQUESTS ERROR:",
-      error,
-    );
+    logError("GET_ORGANIZATION_REQUESTS_ERROR", error);
 
     return NextResponse.json(
       { error: "SERVER_ERROR" },

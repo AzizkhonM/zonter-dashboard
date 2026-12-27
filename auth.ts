@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/jwt";
 import { cookies } from "next/headers";
 import { sendTelegramMessage } from "@/lib/telegram";
+import { logError } from "@/lib/safe-log";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -12,6 +13,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
   ],
+
+  // The default logger prints full error messages and provider details.
+  logger: {
+    error: (error) => logError("AUTHJS_ERROR", error),
+  },
 
   callbacks: {
     async signIn({ user }) {
@@ -58,7 +64,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             `🔑 <b>Provider:</b> Google`
         );
       } catch (error) {
-        console.error("Telegram notification failed:", error);
+        logError("TELEGRAM_NOTIFICATION_FAILED", error);
       }
 
       const token = await signToken({

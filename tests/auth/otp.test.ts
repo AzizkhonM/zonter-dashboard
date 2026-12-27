@@ -171,7 +171,7 @@ describe("known issues", () => {
     await createUser({ isActive: false });
     await createCode(email, code);
     telegramIsDown();
-    await expect(verify(post({ email, code }))).rejects.toThrow("fetch failed");
+    await expect(verify(post({ email, code }))).rejects.toThrow("VERIFY_ERROR");
     expect((await prisma.user.findFirstOrThrow()).isActive).toBe(true);
     expect(await prisma.emailVerification.count()).toBe(1);
   });

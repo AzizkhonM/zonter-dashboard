@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
+import { logError } from "@/lib/safe-log";
 
 function generateCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       message: "Verification code sent to email",
     });
   } catch (err) {
-    console.error("REGISTER ERROR:", err);
+    logError("REGISTER_ERROR", err);
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 }

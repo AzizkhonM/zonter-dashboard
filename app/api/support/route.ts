@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
 import { sendTelegramMessage } from "@/lib/telegram";
+import { logError } from "@/lib/safe-log";
 
 export async function POST(req: Request) {
   try {
@@ -61,14 +62,14 @@ ${trimmedMessage}
     try {
       await sendTelegramMessage(telegramMessage);
     } catch (error) {
-      console.error("Telegram support notification error:", error);
+      logError("TELEGRAM_SUPPORT_NOTIFICATION_FAILED", error);
     }
 
     return NextResponse.json({
       success: true,
     });
   } catch (error) {
-    console.error("Support request error:", error);
+    logError("SUPPORT_REQUEST_ERROR", error);
 
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }

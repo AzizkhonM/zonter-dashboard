@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { signToken } from "@/lib/jwt";
 import { sendTelegramMessage } from "@/lib/telegram";
+import { withSafeErrors } from "@/lib/safe-log";
 
 function hashCode(code: string) {
   return crypto.createHash("sha256").update(code).digest("hex");
 }
 
-export async function POST(req: Request) {
+export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
   const { email, code } = await req.json();
 
   const record = await prisma.emailVerification.findFirst({
@@ -102,4 +103,4 @@ export async function POST(req: Request) {
   });
 
   return res;
-}
+});

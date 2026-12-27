@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { GET as me } from "@/app/api/auth/me/route";
 import { signToken } from "@/lib/jwt";
@@ -108,23 +108,5 @@ describe("the session itself", () => {
   it("logout clears the cookie", async () => {
     const response = await logout();
     expect(sessionCookie(response)).toMatchObject({ value: "", path: "/" });
-  });
-
-  it("KNOWN ISSUE SEC-04: /api/auth/me logs the session token", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const token = await signToken(user);
-    cookieJar.set("token", token);
-    await me();
-    const logged = log.mock.calls.flat();
-    log.mockRestore();
-    expect(logged).toContain(token);
-  });
-
-  it("KNOWN ISSUE SEC-04: an expired cookie logs the user ID and role", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await visit("/dashboard", await badTokens.expired());
-    const error = log.mock.calls.flat().find((value) => value instanceof Error);
-    log.mockRestore();
-    expect(error).toMatchObject({ payload: user });
   });
 });

@@ -1,5 +1,6 @@
 import { verifyToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
+import { logError } from "@/lib/safe-log";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
@@ -61,7 +62,7 @@ export async function GET() {
       user,
     });
   } catch (err) {
-    console.error("💥 PROFILE ERROR:", err);
+    logError("AUTH_PROFILE_ERROR", err);
 
     return NextResponse.json(
       { user: null, error: "SERVER_ERROR" },

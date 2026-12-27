@@ -55,8 +55,6 @@ export default function ProfilePage() {
           setUser(data.user);
           setName(data.user.name || "");
         }
-
-        console.log(data.user, "Profile haqida");
       } finally {
         setLoading(false);
       }

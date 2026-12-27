@@ -5,6 +5,7 @@ import { signToken } from "@/lib/jwt";
 import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
 import { sendTelegramMessage } from "@/lib/telegram";
+import { withSafeErrors } from "@/lib/safe-log";
 
 function generateCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -14,7 +15,7 @@ function hashCode(code: string) {
   return crypto.createHash("sha256").update(code).digest("hex");
 }
 
-export async function POST(req: Request) {
+export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
   const { email, password, locale } = await req.json();
 
   const user = await prisma.user.findUnique({ where: { email } });
@@ -100,4 +101,4 @@ export async function POST(req: Request) {
   });
 
   return res;
-}
+});

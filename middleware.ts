@@ -1,6 +1,7 @@
 import createMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 
 const intlMiddleware = createMiddleware({
   locales: ["uz", "en", "ru"],
@@ -47,7 +48,7 @@ export default async function middleware(req: NextRequest) {
         return NextResponse.redirect(new URL(`/${locale}/login`, req.url));
       }
     } catch (error) {
-      console.error("Token verification failed:", error);
+      logError("TOKEN_VERIFICATION_FAILED", error);
 
       const response = NextResponse.redirect(
         new URL(`/${locale}/login`, req.url)

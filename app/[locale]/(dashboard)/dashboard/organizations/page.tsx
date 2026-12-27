@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -675,7 +676,7 @@ export default async function OrganizationsPage() {
       </div>
     );
   } catch (error) {
-    console.error("Dashboard organizations error:", error);
+    logError("DASHBOARD_ORGANIZATIONS_ERROR", error);
 
     return <div>Invalid token</div>;
   }

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
+import { logError } from "@/lib/safe-log";
 
 function generateCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
       expiresAt: new Date(Date.now() + 1 * 60 * 1000),
     });
   } catch (err) {
-    console.error("RESEND_OTP_ERROR:", err);
+    logError("RESEND_OTP_ERROR", err);
     return NextResponse.json(
       { error: "SERVER_ERROR" },
       { status: 500 }

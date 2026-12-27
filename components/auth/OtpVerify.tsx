@@ -238,8 +238,6 @@ export default function OtpVerify({
         return;
       }
 
-      console.log(data);
-
       if (!res.ok) {
         // TOO_MANY_ATTEMPTS - blocked holat
         if (data.code === "TOO_MANY_ATTEMPTS") {

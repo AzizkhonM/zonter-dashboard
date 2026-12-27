@@ -3,6 +3,7 @@ import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { verifyToken } from "@/lib/jwt";
+import { logError } from "@/lib/safe-log";
 import { r2 } from "@/lib/r2";
 import { cookies } from "next/headers";
 import { OrganizationType, Locale } from "@prisma/client";
@@ -179,7 +180,7 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (error) {
-    console.error("CREATE ORGANIZATION ERROR:", error);
+    logError("CREATE_ORGANIZATION_ERROR", error);
 
     // DB unique constraint:
     // one PENDING request per user
@@ -196,7 +197,7 @@ export async function POST(req: Request) {
             }),
           );
         } catch (cleanupError) {
-          console.error("R2 CLEANUP ERROR:", cleanupError);
+          logError("R2_CLEANUP_ERROR", cleanupError);
         }
       }
 
@@ -217,7 +218,7 @@ export async function POST(req: Request) {
           }),
         );
       } catch (cleanupError) {
-        console.error("R2 CLEANUP ERROR:", cleanupError);
+        logError("R2_CLEANUP_ERROR", cleanupError);
       }
     }
 

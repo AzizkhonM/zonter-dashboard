@@ -140,8 +140,6 @@ export default function AuthForm({ type }: { type: AuthType }) {
       }
 
       if (!res.ok) {
-        console.log(data);
-        
         if (data.code === "EMAIL_NOT_VERIFIED") {
           // ✅ localStorage ga save
           localStorage.setItem("pendingEmail", email);

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { logError } from "@/lib/safe-log";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
       blockedUntil: record.blockedUntil, // ← SHU KERAK!
     });
   } catch (err) {
-    console.error("OTP_EXPIRY_ERROR:", err);
+    logError("OTP_EXPIRY_ERROR", err);
     return NextResponse.json(
       { error: "SERVER_ERROR" },
       { status: 500 }

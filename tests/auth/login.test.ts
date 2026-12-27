@@ -82,12 +82,12 @@ describe("login", () => {
     await createUser();
     telegramIsDown();
     await expect(login(post({ email, password: PASSWORD }))).rejects.toThrow(
-      "fetch failed"
+      "LOGIN_ERROR"
     );
   });
 
   it("KNOWN ISSUE CODE-03: throws on a malformed body", async () => {
-    await expect(login(post("not json"))).rejects.toThrow(SyntaxError);
+    await expect(login(post("not json"))).rejects.toThrow("SyntaxError");
   });
 
   it("KNOWN ISSUE SEC-05: the cookie is not marked Secure", async () => {
