@@ -63,18 +63,23 @@ describe("pages with a valid cookie", () => {
 });
 
 describe.each(badKinds)("pages with an %s cookie", (kind) => {
-  it("protected pages ask for login and clear the cookie", async () => {
-    expect(await visit("/en/dashboard", await badTokens[kind]())).toEqual({
-      redirect: "/en/login",
+  it.each([
+    ["/dashboard", "/uz/login"],
+    ["/en/dashboard", "/en/login"],
+    ["/ru/admin", "/ru/login"],
+  ])("protected page %s asks for login and clears the cookie", async (path, target) => {
+    expect(await visit(path, await badTokens[kind]())).toEqual({
+      redirect: target,
       clearsCookie: true,
     });
   });
 
-  it.each(publicPages)(
-    "KNOWN ISSUE SES-01: public page %s redirects to login",
+  // This is the correct behaviour, but the middleware does not do it yet, so the
+  // tests are expected to fail. Step 4 fixes it; then remove ".fails".
+  it.fails.each(publicPages)(
+    "KNOWN ISSUE SES-01: public page %s stays open",
     async (path) => {
-      const { redirect } = await visit(path, await badTokens[kind]());
-      expect(redirect).toMatch(/^\/(uz|en|ru)\/login$/);
+      expect((await visit(path, await badTokens[kind]())).redirect).toBeNull();
     }
   );
 });

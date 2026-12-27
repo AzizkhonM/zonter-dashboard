@@ -18,6 +18,6 @@ export default defineConfig({
     silent: "passed-only",
     testTimeout: 15_000,
     hookTimeout: 60_000,
-    server: { deps: { inline: ["next-intl"] } },
+    server: { deps: { inline: ["next-intl", "next-auth"] } },
   },
 });
