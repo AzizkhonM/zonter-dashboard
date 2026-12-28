@@ -35,7 +35,9 @@ export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
 
   const valid = await bcrypt.compare(password, user.password);
 
-  if (!valid) {
+  // Google accounts have no password. Older ones may still have one that somebody
+  // else chose before Google confirmed the email.
+  if (!valid || user.authProvider === "GOOGLE") {
     return NextResponse.json({ error: "INVALID_CREDENTIALS" }, { status: 401 });
   }
 

@@ -61,6 +61,20 @@ describe("login", () => {
     });
   });
 
+  // Before Step 6, Google sign-in could leave somebody else's password behind.
+  it.each([true, false])("rejects a Google account's password (active: %s)", async (isActive) => {
+    const before = await createUser({ authProvider: "GOOGLE", isActive });
+    const response = await login(post({ email, password: PASSWORD }));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "INVALID_CREDENTIALS" });
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(await prisma.user.findMany()).toEqual([before]);
+    expect(await prisma.emailVerification.count()).toBe(0);
+    expect(sendMail).not.toHaveBeenCalled();
+    await runAfterResponse();
+    expect(fetchDouble).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["a wrong password", { email, password: "wrong-password" }],
     ["an unknown email", { email: "nobody@zonter.test", password: PASSWORD }],

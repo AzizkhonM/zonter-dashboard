@@ -116,15 +116,20 @@ async function browse(path: string, form?: Record<string, string>) {
   return response;
 }
 
-async function startSignIn() {
+async function startSignIn(from = "/login") {
   const { csrfToken } = await (await browse("/csrf")).json();
-  const response = await browse("/signin/google", { csrfToken, callbackUrl: "/en" });
+  const response = await browse("/signin/google", { csrfToken, callbackUrl: from });
   const { url } = await response.json();
   return { response, url: new URL(url) };
 }
 
-const returnFromGoogle = (query = `code=${authCode}`) =>
-  browse(`/callback/google?${query}`);
+function returnFromGoogle(query = `code=${authCode}`) {
+  // Next.js gives our own code the same cookies through cookies().
+  for (const [name, value] of browserCookies) {
+    cookieJar.set(name, decodeURIComponent(value));
+  }
+  return browse(`/callback/google?${query}`);
+}
 
 async function expectNobodySignedIn(response: Response) {
   expect(response.headers.get("location")).toMatch(
@@ -212,6 +217,35 @@ describe("returning from Google", () => {
     expect(tokenRequest?.body.get("code_verifier")).toMatch(/^[\w-]{43}$/);
   });
 
+  it.each([
+    [`${origin}/login`, "/dashboard"],
+    [`${origin}/en/login?step=verify`, "/en/dashboard"],
+    [`${origin}/ru/register`, "/ru/dashboard"],
+    ["https://evil.test/ru/login", "/dashboard"],
+    [`${origin}@evil.test/ru/login`, "/dashboard"],
+  ])("keeps the language of %s", async (from, destination) => {
+    await startSignIn(from);
+    const response = await returnFromGoogle();
+    expect(response.headers.get("location")).toBe(origin + destination);
+  });
+
+  it.each([
+    ["an email that is not verified", { email_verified: false }],
+    ["no word on whether the email is verified", { email_verified: undefined }],
+    ["a text instead of true", { email_verified: "true" }],
+    ["no email", { email: undefined }],
+    ["an empty email", { email: "" }],
+  ])("is refused with %s", async (_, claims) => {
+    answerTokenRequest = () => tokenAnswer(claims);
+    await startSignIn();
+    const response = await returnFromGoogle();
+    expect(response.headers.get("location")).toBe(
+      `${origin}/api/auth/error?error=AccessDenied`
+    );
+    await expectNobodySignedIn(response);
+    expect(tokenRequest).toBeDefined();
+  });
+
   it("cannot be repeated with the same browser cookies", async () => {
     await startSignIn();
     await returnFromGoogle();
@@ -257,6 +291,18 @@ describe("returning from Google", () => {
     await expectNobodySignedIn(await returnFromGoogle());
     expect(tokenRequest).toBeDefined();
   });
+});
+
+describe("signing out through Auth.js", () => {
+  it.each([`${origin}@evil.test/login`, "http://localhost:30001/login", "//evil.test"])(
+    "does not lead to %s",
+    async (callbackUrl) => {
+      const page = await browse(`/signout?${new URLSearchParams({ callbackUrl })}`);
+      const csrfToken = (await page.text()).match(/name="csrfToken" value="(\w+)"/)![1];
+      const response = await browse("/signout", { csrfToken });
+      expect((await response.json()).url).toBe(`${origin}/dashboard`);
+    }
+  );
 });
 
 describe("Auth.js errors", () => {

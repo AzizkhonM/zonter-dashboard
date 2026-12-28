@@ -1,11 +1,50 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { prisma } from "@/lib/prisma";
+import { hasLocale } from "next-intl";
+import { routing } from "@/i18n/routing";
+import { findGoogleAccount } from "@/lib/google-sign-in";
 import { signToken } from "@/lib/jwt";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { cookies } from "next/headers";
 import { notifyTelegram } from "@/lib/telegram";
 import { logError } from "@/lib/safe-log";
+
+/**
+ * Adds the language of the page where the sign-in began. Auth.js keeps that
+ * address in this cookie. Only a known language is taken from it.
+ */
+async function withLanguage(path: string) {
+  const store = await cookies();
+  const cookie =
+    store.get("__Secure-authjs.callback-url") ?? store.get("authjs.callback-url");
+  let locale: string | undefined;
+  try {
+    // The base only makes a path without a host readable.
+    const { pathname } = new URL(cookie?.value ?? "/", "http://localhost");
+    locale = pathname.split("/")[1];
+  } catch {}
+  return hasLocale(routing.locales, locale) && locale !== routing.defaultLocale
+    ? `/${locale}${path}`
+    : path;
+}
+
+/** The full address if it is on our own site, otherwise null. */
+function ownAddress(url: string, baseUrl: string) {
+  if (url.includes("\\")) return null; // Browsers read it as a slash.
+  try {
+    const target = url.startsWith("/") ? new URL(url, baseUrl) : new URL(url);
+    const own = new URL(baseUrl);
+    return target.protocol === own.protocol &&
+      target.host === own.host && // Includes the port.
+      !target.username &&
+      !target.password &&
+      !target.pathname.startsWith("//")
+      ? target.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -21,39 +60,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
 
   callbacks: {
-    async signIn({ user }) {
-      const email = user.email!;
-      const name = user.name ?? "";
-
-      let dbUser = await prisma.user.findUnique({
-        where: { email },
-      });
-
-      if (!dbUser) {
-        dbUser = await prisma.user.create({
-          data: {
-            email,
-            name,
-            password: "",
-            isActive: true,
-            authProvider: "GOOGLE",
-          },
-        });
-      } else if (!dbUser.isActive) {
-        await prisma.user.update({
-          where: { email },
-          data: {
-            isActive: true,
-            authProvider: "GOOGLE",
-          },
-        });
-
-        dbUser = {
-          ...dbUser,
-          isActive: true,
-          authProvider: "GOOGLE",
-        };
-      }
+    async signIn(answer) {
+      const dbUser = await findGoogleAccount(answer);
+      if (!dbUser) return false;
 
       const token = await signToken({
         userId: dbUser.id,
@@ -70,19 +79,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           `🔑 <b>Provider:</b> Google`
       );
 
-      return dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
+      return withLanguage(
+        dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard"
+      );
     },
 
     async redirect({ url, baseUrl }) {
-      if (url.startsWith("/")) {
-        return `${baseUrl}${url}`;
-      }
-
-      if (url.startsWith(baseUrl)) {
-        return url;
-      }
-
-      return `${baseUrl}/dashboard`;
+      return ownAddress(url, baseUrl) ?? `${baseUrl}/dashboard`;
     },
   },
 });
