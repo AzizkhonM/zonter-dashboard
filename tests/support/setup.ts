@@ -99,6 +99,7 @@ beforeEach(async () => {
   // These outlive their user.
   await prisma.supportRequest.deleteMany();
   await prisma.organizationRequest.deleteMany();
+  await prisma.policyAcceptance.deleteMany();
   await prisma.user.deleteMany();
 });
 
