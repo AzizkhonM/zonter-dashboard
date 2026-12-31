@@ -16,7 +16,6 @@ import {
   readTextFields,
   rememberRegistration,
 } from "@/lib/pending-registration";
-import { notifyTelegram } from "@/lib/telegram";
 import { withSafeErrors } from "@/lib/safe-log";
 
 export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
@@ -83,14 +82,6 @@ export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
   });
 
   setSessionCookie(res.cookies, token);
-
-  notifyTelegram(
-    `🔐 <b>User logged in</b>\n\n` +
-      `👤 <b>Name:</b> ${user.name ?? "Unknown"}\n` +
-      `📧 <b>Email:</b> ${user.email}\n` +
-      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
-      `🔑 <b>Provider:</b> Email & Password`
-  );
 
   return res;
 });

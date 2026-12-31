@@ -17,7 +17,6 @@ import {
   fetchDouble,
   runAfterResponse,
   sendMail,
-  telegramIsDown,
 } from "../support/doubles";
 import {
   createCode,
@@ -63,7 +62,7 @@ describe("email verification", () => {
     });
     expect(await prisma.emailVerification.count()).toBe(0);
     await runAfterResponse();
-    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(fetchDouble).not.toHaveBeenCalled();
 
     const loginResponse = await login(post({ email, password: PASSWORD }));
     expect(loginResponse.status).toBe(200);
@@ -508,14 +507,13 @@ describe("protection against misuse", () => {
     expect(attacker.status).toBe(401);
   });
 
-  it("activates, signs in and uses up the code when Telegram is down", async () => {
+  it("activates, signs in and uses up the code without Telegram", async () => {
     const user = await createUser({ isActive: false });
     await startRegistration(user);
     await createCode(email, code);
-    telegramIsDown();
     const response = await verify(post({ email, code }));
     await runAfterResponse();
-    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(fetchDouble).not.toHaveBeenCalled();
     expect(response.status).toBe(200);
     expect(await verifyToken(sessionCookie(response)!.value)).toEqual({
       userId: user.id,

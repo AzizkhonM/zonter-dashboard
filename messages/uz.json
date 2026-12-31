@@ -450,12 +450,16 @@
       "errors": {
         "UNAUTHORIZED": "Avtorizatsiyadan o‘tish talab qilinadi.",
         "INVALID_TOKEN": "Sessiya yaroqsiz. Qaytadan kiring.",
+        "USER_NOT_FOUND": "Hisobingiz topilmadi. Qaytadan kiring.",
+        "FORBIDDEN": "Hisobingiz faol emas, shuning uchun tashkilot yaratish so‘rovini yubora olmaysiz.",
+        "INVALID_REQUEST_BODY": "Forma ma’lumotlarini qayta ishlab bo‘lmadi. Sahifani yangilab, qayta urinib ko‘ring.",
         "PENDING_REQUEST_EXISTS": "Sizda allaqachon ko‘rib chiqilayotgan tashkilot so‘rovi mavjud.",
         "INVALID_NAME": "Tashkilot nomi noto‘g‘ri.",
         "INVALID_TYPE": "Tashkilot turini tanlang.",
         "INVALID_COUNTRY": "Mamlakatni tanlang.",
-        "INVALID_LOGO_TYPE": "Logo faqat PNG, JPEG yoki WebP formatida bo‘lishi mumkin.",
+        "INVALID_LOGO_TYPE": "Logo faylining tarkibi qo‘llab-quvvatlanadigan rasm formatiga mos emas. PNG, JPEG yoki WebP formatidagi rasm yuklang.",
         "LOGO_TOO_LARGE": "Logo hajmi 5 MB dan oshmasligi kerak.",
+        "NETWORK_ERROR": "Serverga ulanib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.",
         "SERVER_ERROR": "Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring."
       },
       "success": {
@@ -565,6 +569,7 @@
         "error": "Xabarni yuborishda xatolik yuz berdi.",
         "errors": {
           "UNAUTHORIZED": "Avval tizimga kiring.",
+          "INVALID_TOKEN": "Sessiyangiz yaroqsiz yoki uning muddati tugagan. Qaytadan kiring.",
           "INVALID_REQUEST": "Noto‘g‘ri so‘rov.",
           "SUBJECT_TOO_SHORT": "Mavzu kamida 3 ta belgidan iborat bo‘lishi kerak.",
           "MESSAGE_TOO_SHORT": "Xabar kamida 10 ta belgidan iborat bo‘lishi kerak.",
@@ -589,6 +594,7 @@
       "organizations": "Tashkilotlar",
       "users": "Foydalanuvchilar",
       "reports": "Shikoyatlar",
+      "supportRequests": "Qo‘llab-quvvatlash",
       "feedback": "Fikr-mulohazalar",
       "settings": "Sozlamalar",
       "logout": "Chiqish"
@@ -639,7 +645,8 @@
         "website": "Veb-sayt"
       },
       "values": {
-        "unnamedUser": "Nomsiz foydalanuvchi"
+        "unnamedUser": "Nomsiz foydalanuvchi",
+        "deletedUser": "O‘chirilgan hisob"
       },
       "modal": {
         "close": "Yopish"
@@ -696,6 +703,41 @@
         "unnamedOwner": "Nomsiz foydalanuvchi"
       }
     },
+    "supportRequests": {
+      "title": "Qo‘llab-quvvatlash so‘rovlari",
+      "description": "Yordam sahifasidan yuborilgan xabarlarni o‘qing va yoping.",
+      "loading": "Yuklanmoqda...",
+      "error": "So‘rovlarni yuklab bo‘lmadi.",
+      "detailsError": "So‘rovni yuklab bo‘lmadi. Oynani yopib, qayta urinib ko‘ring.",
+      "empty": "So‘rovlar topilmadi.",
+      "deletedUser": "O‘chirilgan hisob",
+      "filters": {
+        "open": "Ochiq",
+        "closed": "Yopilgan",
+        "all": "Barchasi"
+      },
+      "fields": {
+        "subject": "Mavzu",
+        "sender": "Yuboruvchi",
+        "email": "Email",
+        "status": "Holati",
+        "created": "Qabul qilingan",
+        "closed": "Yopilgan"
+      },
+      "status": {
+        "open": "Ochiq",
+        "closed": "Yopilgan"
+      },
+      "actions": {
+        "back": "Orqaga",
+        "close": "So‘rovni yopish",
+        "closing": "Yopilmoqda..."
+      },
+      "toast": {
+        "closed": "So‘rov yopildi.",
+        "error": "So‘rovni yopib bo‘lmadi."
+      }
+    },
     "organizationDetails": {
       "title": "Tashkilot tafsilotlari",
       "description": "Tashkilot haqida batafsil ma’lumotlarni ko‘ring va boshqaring.",
@@ -706,7 +748,12 @@
         "UNAUTHORIZED": "Avtorizatsiya talab qilinadi.",
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "INVALID_TOKEN": "Sessiya yaroqsiz.",
-        "SERVER_ERROR": "Serverda xatolik yuz berdi."
+        "SERVER_ERROR": "Serverda xatolik yuz berdi.",
+        "STATUS_CHANGED_CONCURRENTLY": "Boshqa administrator hozirgina bu tashkilot holatini o‘zgartirdi, shuning uchun sizning o‘zgarishingiz saqlanmadi. Qayta urinishdan oldin joriy holatni tekshiring.",
+        "STATUS_ALREADY_SET": "Tashkilot allaqachon shu holatda.",
+        "INVALID_STATUS_TRANSITION": "Tashkilotning joriy holatidan bunday o‘zgartirish mumkin emas.",
+        "REASON_REQUIRED": "Sababni kiriting.",
+        "INVALID_STATUS": "Tanlangan holat noto‘g‘ri."
       },
       "status": {
         "active": "Faol",
@@ -795,6 +842,7 @@
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "REQUEST_NOT_FOUND": "Tashkilot so‘rovi topilmadi.",
         "REQUEST_ALREADY_REVIEWED": "Bu tashkilot so‘rovi allaqachon ko‘rib chiqilgan.",
+        "APPLICANT_NOT_FOUND": "Ariza beruvchining hisobi endi mavjud emas, shuning uchun so‘rovni tasdiqlab bo‘lmaydi.",
         "REVIEW_NOTE_REQUIRED": "Rad etish sababini kiriting.",
         "INVALID_ACTION": "Noto‘g‘ri amal.",
         "INVALID_REQUEST_BODY": "Noto‘g‘ri so‘rov ma’lumotlari.",

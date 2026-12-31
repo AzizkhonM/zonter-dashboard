@@ -1,11 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
 import type { NextAuthConfig } from "next-auth";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as verify } from "@/app/api/auth/verify/route";
+import { POST as createOrganization } from "@/app/api/organizations/route";
 import { POST as support } from "@/app/api/support/route";
 import { signToken, verifyToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
-import { notifyTelegram, sendTelegramMessage } from "@/lib/telegram";
+import { sendTelegramMessage } from "@/lib/telegram";
 import {
   afterDouble,
   cookieJar,
@@ -20,7 +22,6 @@ import {
   post,
   sessionCookie,
   startRegistration,
-  WRONG_CODE,
 } from "../support/helpers";
 import { captureLogs, expectNoneOf } from "../support/logs";
 
@@ -94,13 +95,13 @@ afterEach(() => {
 
 describe("sendTelegramMessage", () => {
   it("succeeds only when Telegram confirms", async () => {
-    await expect(sendTelegramMessage("hello")).resolves.toBeUndefined();
+    await expect(sendTelegramMessage("SUPPORT_REQUEST")).resolves.toBeUndefined();
     expect(fetchDouble).toHaveBeenCalledOnce();
   });
 
   it.each(failures)("reports %s", async (_failure, cause) => {
     cause();
-    await expect(sendTelegramMessage("hello")).rejects.toThrow();
+    await expect(sendTelegramMessage("SUPPORT_REQUEST")).rejects.toThrow();
   });
 
   it("aborts the request itself after 5 seconds", async () => {
@@ -110,7 +111,7 @@ describe("sendTelegramMessage", () => {
       .mockReturnValue(controller.signal);
     telegramHangs();
 
-    const sending = sendTelegramMessage("hello");
+    const sending = sendTelegramMessage("SUPPORT_REQUEST");
     expect(timeout).toHaveBeenCalledExactlyOnceWith(5000);
     expect(fetchDouble.mock.lastCall![1]!.signal).toBe(controller.signal);
 
@@ -123,7 +124,7 @@ describe("sendTelegramMessage", () => {
     "sends nothing without %s",
     async (setting) => {
       vi.stubEnv(setting, "");
-      await sendTelegramMessage("hello");
+      await sendTelegramMessage("SUPPORT_REQUEST");
       expect(fetchDouble).not.toHaveBeenCalled();
     }
   );
@@ -183,114 +184,154 @@ const flows: [string, () => Promise<void>][] = [
   ],
 ];
 
-async function expectNothingPrivate(text: string) {
-  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-  expectNoneOf(text, {
-    token: "test-telegram-token",
-    chat: "test-telegram-chat",
-    url: "api.telegram.org",
-    message: "Provider",
-    reply,
-    email,
-    name,
-    userId: user.id,
+it.each(flows)("%s never uses Telegram", async (_flow, signIn) => {
+  await signIn();
+  expect(afterDouble).not.toHaveBeenCalled();
+  expect(fetchDouble).not.toHaveBeenCalled();
+});
+
+const subject = "Private subject";
+const message = "Private message details";
+const organization = "Private Club";
+
+function application() {
+  const form = new FormData();
+  form.set("name", organization);
+  form.set("type", "COMMUNITY");
+  form.set("locale", "EN");
+  form.set("country", "Uzbekistan");
+  form.set("description", "Private description");
+  form.set("reason", "Private reason");
+  return new Request("http://localhost:3000/api/organizations", {
+    method: "POST",
+    body: form,
   });
 }
 
-describe.each(flows)("%s", (_flow, signIn) => {
-  it("announces the sign-in once, after the response", async () => {
-    await signIn();
-    expect(afterDouble).toHaveBeenCalledOnce();
+/** The only two notifications, and the record each must have saved first. */
+const notifications = [
+  {
+    kind: "support request",
+    text: "New support request received.",
+    send: () => support(post({ subject, message })),
+    status: 200,
+    saved: () => prisma.supportRequest.count(),
+    breakDatabase: () => vi.spyOn(prisma.supportRequest, "create"),
+  },
+  {
+    kind: "organization application",
+    text: "New organization application received.",
+    send: () => createOrganization(application()),
+    status: 201,
+    saved: () => prisma.organizationRequest.count(),
+    breakDatabase: () => vi.spyOn(prisma.organizationRequest, "create"),
+  },
+];
+
+describe.each(notifications)("a new $kind", ({ text, send, status, saved, breakDatabase }) => {
+  let userId: string;
+
+  beforeEach(async () => {
+    userId = (await createUser({ email, name })).id;
+    cookieJar.set("token", await signToken({ userId, role: "USER" }));
+  });
+
+  const expectNothingPrivate = (value: string) =>
+    expectNoneOf(value, {
+      token: "test-telegram-token",
+      url: "api.telegram.org",
+      private: "Private",
+      reply,
+      email,
+      userId,
+    });
+
+  it("is announced once, after it is saved, with a fixed text only", async () => {
+    let savedWhenScheduled: Promise<number> | undefined;
+    const schedule = afterDouble.getMockImplementation()!;
+    afterDouble.mockImplementation((task) => {
+      savedWhenScheduled = saved();
+      schedule(task);
+    });
+
+    expect((await send()).status).toBe(status);
+    expect(await savedWhenScheduled).toBe(1);
     expect(fetchDouble).not.toHaveBeenCalled();
 
     await runAfterResponse();
     expect(fetchDouble).toHaveBeenCalledOnce();
-    const { text } = JSON.parse(String(fetchDouble.mock.lastCall![1]!.body));
-    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    for (const detail of [name, email, user.id]) expect(text).toContain(detail);
+    const body = String(fetchDouble.mock.lastCall![1]!.body);
+    // The whole payload: nothing else can be in it.
+    expect(JSON.parse(body)).toEqual({ chat_id: "test-telegram-chat", text });
+    expectNothingPrivate(body);
+  });
+
+  it("is neither announced nor reported as received when saving fails", async () => {
+    breakDatabase().mockRejectedValue(new Error(`${email} ${subject}`));
+    const logs = captureLogs();
+    const response = await send();
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "SERVER_ERROR" });
+    expect(await saved()).toBe(0);
+    expect(afterDouble).not.toHaveBeenCalled();
+    expectNothingPrivate(logs.text());
   });
 
   it("does not wait for a Telegram that never answers", async () => {
     telegramHangs();
-    await signIn();
-    expect(fetchDouble).not.toHaveBeenCalled();
-
-    let finished = false;
-    void runAfterResponse().then(() => (finished = true));
-    await vi.waitFor(() => expect(fetchDouble).toHaveBeenCalledOnce());
-    expect(finished).toBe(false);
+    expect((await send()).status).toBe(status);
+    expect(await saved()).toBe(1);
   });
 
-  it.each(failures)("survives %s and logs it safely", async (_failure, cause, logged) => {
+  it.each(failures)("stays saved after %s, which is logged safely", async (_failure, cause, logged) => {
     cause();
     const logs = captureLogs();
-    await signIn();
-    expect(logs.lines).toEqual([]);
-
+    expect((await send()).status).toBe(status);
     await runAfterResponse();
+
+    expect(await saved()).toBe(1);
     expect(logs.lines).toHaveLength(1);
     expect(logs.text()).toMatch(/^TELEGRAM_NOTIFICATION_FAILED \{/);
     expect(logs.text()).toContain(`"${logged}"`);
-    await expectNothingPrivate(logs.text());
+    expectNothingPrivate(logs.text());
   });
 
-  it("survives a failure to schedule the notification", async () => {
+  it("stays saved when the notification cannot be scheduled", async () => {
     afterDouble.mockImplementation(() => {
       throw new Error(`${reply} ${email}`);
     });
     const logs = captureLogs();
-    await signIn();
-    expect(fetchDouble).not.toHaveBeenCalled();
-    expect(logs.lines).toHaveLength(1);
+    expect((await send()).status).toBe(status);
+    expect(await saved()).toBe(1);
     expect(logs.text()).toMatch(/^TELEGRAM_NOTIFICATION_SCHEDULING_FAILED \{/);
-    await expectNothingPrivate(logs.text());
+    expectNothingPrivate(logs.text());
   });
 });
 
-describe("no notification", () => {
-  afterEach(() => expect(afterDouble).not.toHaveBeenCalled());
-
-  it("for a wrong password", async () => {
-    await createUser({ email });
-    expect((await login(post({ email, password: "wrong" }))).status).toBe(401);
-  });
-
-  it("for a wrong code", async () => {
-    await startRegistration(await createUser({ email, isActive: false }));
-    await createCode(email, code);
-    expect((await verify(post({ email, code: WRONG_CODE }))).status).toBe(400);
-  });
-
-  it("for an expired code", async () => {
-    await startRegistration(await createUser({ email, isActive: false }));
-    await createCode(email, code, { expiresAt: new Date(Date.now() - 1000) });
-    expect((await verify(post({ email, code }))).status).toBe(400);
-  });
+it("a second pending application is refused without a notification", async () => {
+  const user = await createUser({ email, name });
+  cookieJar.set("token", await signToken({ userId: user.id, role: "USER" }));
+  expect((await createOrganization(application())).status).toBe(201);
+  afterDouble.mockClear();
+  expect((await createOrganization(application())).status).toBe(409);
+  expect(afterDouble).not.toHaveBeenCalled();
 });
 
-it("notifyTelegram never throws", () => {
-  afterDouble.mockImplementation(() => {
-    throw new Error("no request");
-  });
-  captureLogs();
-  expect(() => notifyTelegram("hello")).not.toThrow();
-});
+it("nothing else in the project can use Telegram", () => {
+  const files = ["app", "components", "lib", "i18n"]
+    .flatMap((folder) =>
+      readdirSync(folder, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(tsx?|mjs|js)$/.test(file))
+        .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
+    )
+    .concat("auth.ts", "middleware.ts", "instrumentation.ts", "next.config.ts");
+  const using = (pattern: RegExp) =>
+    files.filter((file) => pattern.test(readFileSync(file, "utf8"))).sort();
 
-describe("support form", () => {
-  it.each(failures)("keeps its response after %s", async (_failure, cause, logged) => {
-    cause();
-    const user = await createUser({ email, name });
-    cookieJar.set("token", await signToken({ userId: user.id, role: "USER" }));
-    const logs = captureLogs();
-
-    const response = await support(
-      post({ subject: "Provider question", message: "Provider details" })
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ success: true });
-    expect(logs.lines).toHaveLength(1);
-    expect(logs.text()).toMatch(/^TELEGRAM_SUPPORT_NOTIFICATION_FAILED \{/);
-    expect(logs.text()).toContain(`"${logged}"`);
-    await expectNothingPrivate(logs.text());
-  });
+  expect(using(/api\.telegram\.org|TELEGRAM_/)).toEqual(["lib/telegram.ts"]);
+  expect(using(/lib\/telegram|\.\/telegram|notifyTelegram|sendTelegramMessage/)).toEqual([
+    "app/api/organizations/route.ts",
+    "app/api/support/route.ts",
+    "lib/telegram.ts",
+  ]);
 });

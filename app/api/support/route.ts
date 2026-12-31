@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { notifyTelegram } from "@/lib/telegram";
 import { logError } from "@/lib/safe-log";
+import { MAX_MESSAGE_LENGTH, MAX_SUBJECT_LENGTH } from "@/lib/support-request";
 
 export async function POST(req: Request) {
   try {
@@ -14,9 +15,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
 
-    const payload = await verifyToken(token);
+    let payload;
 
-    const body = await req.json();
+    try {
+      payload = await verifyToken(token);
+    } catch {
+      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
+    }
+
+    let body: { subject?: unknown; message?: unknown } | null;
+
+    try {
+      body = await req.json();
+    } catch {
+      body = null;
+    }
+
+    // Valid JSON can also be null, a list or plain text.
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: "INVALID_REQUEST" }, { status: 400 });
+    }
+
     const { subject, message } = body;
 
     if (typeof subject !== "string" || typeof message !== "string") {
@@ -34,36 +53,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "MESSAGE_TOO_SHORT" }, { status: 400 });
     }
 
+    // The form does not accept longer texts.
+    if (
+      trimmedSubject.length > MAX_SUBJECT_LENGTH ||
+      trimmedMessage.length > MAX_MESSAGE_LENGTH
+    ) {
+      return NextResponse.json({ error: "INVALID_REQUEST" }, { status: 400 });
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: {
-        name: true,
-        email: true,
-      },
+      select: { id: true },
     });
 
     if (!user) {
       return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 404 });
     }
 
-    const telegramMessage = `
-<b>🆘 Zonter Support Request</b>
+    await prisma.supportRequest.create({
+      data: {
+        userId: user.id,
+        subject: trimmedSubject,
+        message: trimmedMessage,
+      },
+    });
 
-<b>User:</b> ${user.name}
-<b>Email:</b> ${user.email}
-
-<b>Subject:</b>
-${trimmedSubject}
-
-<b>Message:</b>
-${trimmedMessage}
-    `.trim();
-
-    try {
-      await sendTelegramMessage(telegramMessage);
-    } catch (error) {
-      logError("TELEGRAM_SUPPORT_NOTIFICATION_FAILED", error);
-    }
+    notifyTelegram("SUPPORT_REQUEST");
 
     return NextResponse.json({
       success: true,

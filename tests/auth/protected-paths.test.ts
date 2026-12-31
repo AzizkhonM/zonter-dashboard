@@ -7,7 +7,7 @@ import { signToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
 import middleware, { config } from "@/middleware";
 import { cookieJar } from "../support/doubles";
-import { sessionCookie, signTestToken } from "../support/helpers";
+import { createUser, sessionCookie, signTestToken } from "../support/helpers";
 
 // A running Next.js sets this global, and its matcher test helper needs it.
 await vi.hoisted(async () => {
@@ -230,6 +230,7 @@ describe("the organization's name in the page title", () => {
   });
 
   it("is shown to an administrator", async () => {
+    await createUser({ id: admin.userId, role: admin.role });
     cookieJar.set("token", await signToken(admin));
     expect((await title("en", "private-club")).title).toBe(`Organization "${name}" | Zonter`);
     expect((await title("ru", "private-club")).title).toContain(name);

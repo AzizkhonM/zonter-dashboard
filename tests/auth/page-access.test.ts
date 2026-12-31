@@ -6,7 +6,7 @@ import DashboardLayout from "@/app/[locale]/(dashboard)/layout";
 import { signToken, type JwtPayload } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
 import { cookieJar } from "../support/doubles";
-import { signTestToken } from "../support/helpers";
+import { createUser, signTestToken } from "../support/helpers";
 
 // Translations only work inside a running Next.js server.
 vi.mock("next-intl/server", () => ({
@@ -63,7 +63,8 @@ function expectNothingWasRead() {
   expect(getTranslations).not.toHaveBeenCalled();
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await createUser({ id: admin.userId, role: admin.role });
   for (const query of queries) query.mockClear();
   vi.mocked(getTranslations).mockClear();
 });

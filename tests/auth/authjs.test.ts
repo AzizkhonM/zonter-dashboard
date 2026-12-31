@@ -83,9 +83,6 @@ beforeEach(() => {
       tokenRequest = { body: new URLSearchParams(String(init?.body)) };
       return answerTokenRequest();
     }
-    if (url.startsWith("https://api.telegram.org/")) {
-      return Response.json({ ok: true });
-    }
     throw new Error("Unexpected outgoing request in tests.");
   });
 });

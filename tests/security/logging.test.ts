@@ -248,11 +248,9 @@ describe("failures", () => {
     cookieJar.set("token", await signToken({ userId: user.id, role: "USER" }));
     fetchDouble.mockRejectedValue(hostileError());
     const logs = captureLogs();
-    await logs.run(() => login(post({ email, password: PASSWORD })));
-    await logs.run(runAfterResponse);
     await logs.run(() => support(post({ subject: "Subject", message: "Private text" })));
+    await logs.run(runAfterResponse);
     expect(logs.text()).toContain("TELEGRAM_NOTIFICATION_FAILED");
-    expect(logs.text()).toContain("TELEGRAM_SUPPORT_NOTIFICATION_FAILED");
     expectNoneOf(logs.text(), { ...secrets, message: "Private text" });
   });
 

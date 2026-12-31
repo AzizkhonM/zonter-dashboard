@@ -450,12 +450,16 @@
       "errors": {
         "UNAUTHORIZED": "Authorization is required.",
         "INVALID_TOKEN": "Your session is invalid. Please log in again.",
+        "USER_NOT_FOUND": "Your account could not be found. Please sign in again.",
+        "FORBIDDEN": "Your account is inactive and cannot submit an organization application.",
+        "INVALID_REQUEST_BODY": "The form data could not be processed. Please refresh the page and try again.",
         "PENDING_REQUEST_EXISTS": "You already have an organization request under review.",
         "INVALID_NAME": "The organization name is invalid.",
         "INVALID_TYPE": "Please select an organization type.",
         "INVALID_COUNTRY": "Please select a country.",
-        "INVALID_LOGO_TYPE": "The logo must be in PNG, JPEG, or WebP format.",
+        "INVALID_LOGO_TYPE": "The logo content does not match a supported image format. Please upload a valid PNG, JPEG or WebP image.",
         "LOGO_TOO_LARGE": "The logo size must not exceed 5 MB.",
+        "NETWORK_ERROR": "Unable to connect to the server. Check your internet connection and try again.",
         "SERVER_ERROR": "Something went wrong on the server. Please try again later."
       },
       "success": {
@@ -565,6 +569,7 @@
         "error": "Failed to send your message.",
         "errors": {
           "UNAUTHORIZED": "Please log in first.",
+          "INVALID_TOKEN": "Your session is invalid or has expired. Please sign in again.",
           "INVALID_REQUEST": "Invalid request.",
           "SUBJECT_TOO_SHORT": "The subject must be at least 3 characters long.",
           "MESSAGE_TOO_SHORT": "The message must be at least 10 characters long.",
@@ -589,6 +594,7 @@
       "organizations": "Organizations",
       "users": "Users",
       "reports": "Reports",
+      "supportRequests": "Support",
       "feedback": "Feedback",
       "settings": "Settings",
       "logout": "Logout"
@@ -639,7 +645,8 @@
         "website": "Website"
       },
       "values": {
-        "unnamedUser": "Unnamed user"
+        "unnamedUser": "Unnamed user",
+        "deletedUser": "Deleted account"
       },
       "modal": {
         "close": "Close"
@@ -696,6 +703,41 @@
         "unnamedOwner": "Unnamed user"
       }
     },
+    "supportRequests": {
+      "title": "Support Requests",
+      "description": "Read and close messages sent from the Help page.",
+      "loading": "Loading...",
+      "error": "Failed to load support requests.",
+      "detailsError": "Failed to load this request. Go back and try again.",
+      "empty": "No support requests found.",
+      "deletedUser": "Deleted account",
+      "filters": {
+        "open": "Open",
+        "closed": "Closed",
+        "all": "All"
+      },
+      "fields": {
+        "subject": "Subject",
+        "sender": "Sender",
+        "email": "Email",
+        "status": "Status",
+        "created": "Received",
+        "closed": "Closed"
+      },
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      },
+      "actions": {
+        "back": "Back",
+        "close": "Close request",
+        "closing": "Closing..."
+      },
+      "toast": {
+        "closed": "Support request closed.",
+        "error": "Failed to close the support request."
+      }
+    },
     "organizationDetails": {
       "title": "Organization Details",
       "description": "View and manage detailed organization information.",
@@ -706,7 +748,12 @@
         "UNAUTHORIZED": "Authorization is required.",
         "FORBIDDEN": "You do not have permission to perform this action.",
         "INVALID_TOKEN": "The session is invalid.",
-        "SERVER_ERROR": "Something went wrong on the server."
+        "SERVER_ERROR": "Something went wrong on the server.",
+        "STATUS_CHANGED_CONCURRENTLY": "Another administrator has just changed this organization’s status, so your change was not saved. Check the current status before trying again.",
+        "STATUS_ALREADY_SET": "The organization already has this status.",
+        "INVALID_STATUS_TRANSITION": "This change is not possible from the organization’s current status.",
+        "REASON_REQUIRED": "Please enter a reason.",
+        "INVALID_STATUS": "The selected status is not valid."
       },
       "status": {
         "active": "Active",
@@ -795,6 +842,7 @@
         "FORBIDDEN": "You do not have permission to perform this action.",
         "REQUEST_NOT_FOUND": "Organization request not found.",
         "REQUEST_ALREADY_REVIEWED": "This organization request has already been reviewed.",
+        "APPLICANT_NOT_FOUND": "The applicant’s account no longer exists, so this request cannot be approved.",
         "REVIEW_NOTE_REQUIRED": "Please provide a reason for rejection.",
         "INVALID_ACTION": "Invalid action.",
         "INVALID_REQUEST_BODY": "Invalid request data.",

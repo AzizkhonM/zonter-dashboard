@@ -54,10 +54,6 @@ export function resetDoubles() {
   vi.stubGlobal("fetch", fetchDouble);
 }
 
-export function telegramIsDown() {
-  fetchDouble.mockRejectedValue(new TypeError("fetch failed"));
-}
-
 /** Telegram never answers. Only the request's own abort signal can end it. */
 export function telegramHangs() {
   fetchDouble.mockImplementation(

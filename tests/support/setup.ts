@@ -96,6 +96,9 @@ if (
 beforeEach(async () => {
   resetDoubles();
   await prisma.emailVerification.deleteMany();
+  // These outlive their user.
+  await prisma.supportRequest.deleteMany();
+  await prisma.organizationRequest.deleteMany();
   await prisma.user.deleteMany();
 });
 

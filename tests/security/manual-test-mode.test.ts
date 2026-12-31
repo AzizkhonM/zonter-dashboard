@@ -8,7 +8,6 @@ import {
   afterDouble,
   cookieJar,
   fetchDouble,
-  runAfterResponse,
 } from "../support/doubles";
 import {
   createCode,
@@ -138,7 +137,7 @@ describe("with MANUAL_TEST_MODE=1", () => {
 
   it("finishes Telegram messages without a request", async () => {
     const { sendTelegramMessage } = await import("@/lib/telegram");
-    await expect(sendTelegramMessage(email)).resolves.toBeUndefined();
+    await expect(sendTelegramMessage("SUPPORT_REQUEST")).resolves.toBeUndefined();
   });
 
   it("refuses R2 uploads and deletes", async () => {
@@ -209,9 +208,7 @@ describe("with MANUAL_TEST_MODE=1", () => {
     cookieJar.set("token", sessionCookie(loggedIn)!.value);
     expect((await (await me()).json()).user).toMatchObject({ email, name });
 
-    // One notification each; the check after every test proves none is sent.
-    expect(afterDouble).toHaveBeenCalledTimes(2);
-    await runAfterResponse();
+    expect(afterDouble).not.toHaveBeenCalled();
   });
 
   it("refuses an organization logo and saves no request", async () => {
@@ -229,7 +226,8 @@ describe("with MANUAL_TEST_MODE=1", () => {
     form.set("type", "COMMUNITY");
     form.set("locale", "EN");
     form.set("country", "Uzbekistan");
-    form.set("logo", new File(["x"], "logo.png", { type: "image/png" }));
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    form.set("logo", new File([png], "logo.png", { type: "image/png" }));
 
     const response = await createOrganization(
       new Request("http://localhost:3000/api/organizations", {
@@ -287,9 +285,9 @@ describe("without the flag", () => {
     });
   });
 
-  it("sends the same Telegram request, with a time limit", async () => {
+  it("sends the Telegram request, with a time limit", async () => {
     const { sendTelegramMessage } = await import("@/lib/telegram");
-    await sendTelegramMessage("hello");
+    await sendTelegramMessage("SUPPORT_REQUEST");
 
     expect(fetchDouble).toHaveBeenCalledExactlyOnceWith(
       "https://api.telegram.org/bottest-telegram-token/sendMessage",
@@ -298,8 +296,7 @@ describe("without the flag", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: "test-telegram-chat",
-          text: "hello",
-          parse_mode: "HTML",
+          text: "New support request received.",
         }),
         signal: expect.any(AbortSignal),
       }

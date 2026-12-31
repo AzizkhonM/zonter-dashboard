@@ -13,7 +13,6 @@ import {
   fetchDouble,
   runAfterResponse,
   sendMail,
-  telegramIsDown,
 } from "../support/doubles";
 import {
   createCode,
@@ -138,12 +137,11 @@ describe("Google sign-in", () => {
     await expectRefused(() => googleSignIn({}, { email: adminEmail }));
   });
 
-  it("still works when Telegram is down", async () => {
-    telegramIsDown();
+  it("does not use Telegram", async () => {
     expect(await googleSignIn()).toBe("/dashboard");
     expect(cookieJar.get("token")).toBeDefined();
     await runAfterResponse();
-    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(fetchDouble).not.toHaveBeenCalled();
   });
 
   it("does not allow password login to an account created by Google", async () => {

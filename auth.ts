@@ -6,7 +6,6 @@ import { findGoogleAccount } from "@/lib/google-sign-in";
 import { signToken } from "@/lib/jwt";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { cookies } from "next/headers";
-import { notifyTelegram } from "@/lib/telegram";
 import { logError } from "@/lib/safe-log";
 
 /**
@@ -70,14 +69,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       });
 
       setSessionCookie(await cookies(), token);
-
-      notifyTelegram(
-        `🔐 <b>User logged in</b>\n\n` +
-          `👤 <b>Name:</b> ${dbUser.name ?? "Unknown"}\n` +
-          `📧 <b>Email:</b> ${dbUser.email}\n` +
-          `🆔 <b>User ID:</b> <code>${dbUser.id}</code>\n` +
-          `🔑 <b>Provider:</b> Google`
-      );
 
       return withLanguage(
         dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard"

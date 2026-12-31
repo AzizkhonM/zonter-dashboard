@@ -53,6 +53,13 @@ type Organization = {
   };
 };
 
+/** Refusals that mean this page shows an old status. */
+const OUTDATED_STATUS_ERRORS = [
+  "STATUS_CHANGED_CONCURRENTLY",
+  "STATUS_ALREADY_SET",
+  "INVALID_STATUS_TRANSITION",
+];
+
 type OrganizationDetailProps = {
   label: string;
   children: React.ReactNode;
@@ -94,6 +101,9 @@ export default function OrganizationDetailsPage() {
     "ACTIVE" | "SUSPENDED" | "ARCHIVED" | null
   >(null);
   const [statusReason, setStatusReason] = useState("");
+  const [statusError, setStatusError] = useState<string | null>(null);
+  // True while the current status could not be loaded after such a refusal.
+  const [statusOutdated, setStatusOutdated] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -165,11 +175,46 @@ export default function OrganizationDetailsPage() {
     ? uzbekistanRegionOptions.find((item) => item.value === organization.region)
     : undefined;
 
+  const errorText = (code: string) => {
+    if (t.has(`errors.${code}`)) return t(`errors.${code}`);
+    if (tCommon.has(`errors.${code}`)) return tCommon(`errors.${code}`);
+    return t("errors.SERVER_ERROR");
+  };
+
+  const closeStatusDialog = () => {
+    setPendingStatus(null);
+    setStatusReason("");
+    setStatusError(null);
+  };
+
+  /** Shows what the server has now. Changes nothing there. */
+  const refreshOrganization = async () => {
+    try {
+      const response = await fetch(`/api/admin/organizations/${params.slug}`);
+      if (!response.ok) throw new Error();
+
+      const data = await response.json();
+      setOrganization(data.organization);
+      setStatusOutdated(false);
+    } catch {
+      setStatusOutdated(true);
+    }
+  };
+
   const updateOrganizationStatus = async () => {
     if (!pendingStatus || !organization) return;
 
     try {
       setActionLoading(true);
+
+      // The administrator has to see the current status before changing it.
+      if (statusOutdated) {
+        await refreshOrganization();
+        setStatusError("STATUS_CHANGED_CONCURRENTLY");
+        return;
+      }
+
+      setStatusError(null);
 
       const response = await fetch(
         `/api/admin/organizations/${organization.slug}`,
@@ -180,6 +225,7 @@ export default function OrganizationDetailsPage() {
           },
           body: JSON.stringify({
             status: pendingStatus,
+            expectedStatus: organization.status,
             reason:
               pendingStatus === "SUSPENDED" || pendingStatus === "ARCHIVED"
                 ? statusReason.trim()
@@ -191,7 +237,9 @@ export default function OrganizationDetailsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error ?? "SERVER_ERROR");
+        const code = data.error ?? "SERVER_ERROR";
+        if (OUTDATED_STATUS_ERRORS.includes(code)) await refreshOrganization();
+        setStatusError(code);
         return;
       }
 
@@ -205,10 +253,9 @@ export default function OrganizationDetailsPage() {
           : current,
       );
 
-      setPendingStatus(null);
-      setStatusReason("");
+      closeStatusDialog();
     } catch {
-      setError("SERVER_ERROR");
+      setStatusError("SERVER_ERROR");
     } finally {
       setActionLoading(false);
     }
@@ -341,10 +388,7 @@ export default function OrganizationDetailsPage() {
         <div
           className="organization-confirm-modal"
           onClick={() => {
-            if (!actionLoading) {
-              setPendingStatus(null);
-              setStatusReason("");
-            }
+            if (!actionLoading) closeStatusDialog();
           }}
         >
           <div
@@ -366,13 +410,27 @@ export default function OrganizationDetailsPage() {
               />
             )}
 
+            {statusError && (
+              <div className="organization-confirm-modal-error" role="alert">
+                {errorText(statusError)}
+
+                {OUTDATED_STATUS_ERRORS.includes(statusError) &&
+                  !statusOutdated && (
+                    <span
+                      className={`organization-status organization-status-${organization.status.toLowerCase()}`}
+                    >
+                      <span className="organization-status-dot" />
+
+                      {t(`status.${organization.status.toLowerCase()}`)}
+                    </span>
+                  )}
+              </div>
+            )}
+
             <div className="organization-confirm-modal-actions">
               <button
                 type="button"
-                onClick={() => {
-                  setPendingStatus(null);
-                  setStatusReason("");
-                }}
+                onClick={closeStatusDialog}
                 disabled={actionLoading}
               >
                 {t("confirm.cancel")}
@@ -383,6 +441,7 @@ export default function OrganizationDetailsPage() {
                 onClick={updateOrganizationStatus}
                 disabled={
                   actionLoading ||
+                  pendingStatus === organization.status ||
                   ((pendingStatus === "SUSPENDED" ||
                     pendingStatus === "ARCHIVED") &&
                     !statusReason.trim())
@@ -401,7 +460,7 @@ export default function OrganizationDetailsPage() {
 
       {!loading && error && (
         <div className="organization-details-state organization-details-error">
-          {t(`errors.${error}`)}
+          {errorText(error)}
         </div>
       )}
 
@@ -1387,6 +1446,20 @@ export default function OrganizationDetailsPage() {
         .organization-confirm-modal-content textarea:disabled {
           opacity: 0.5;
           cursor: not-allowed;
+        }
+
+        .organization-confirm-modal-error {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 8px;
+
+          margin-top: 12px;
+
+          color: #d47777;
+
+          font-size: 11px;
+          line-height: 17px;
         }
 
         .organization-confirm-modal-actions {

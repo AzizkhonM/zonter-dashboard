@@ -260,6 +260,32 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             </Link>
 
             <Link
+              href="/admin/support-requests"
+              className={`admin-nav-item ${
+                pathname.startsWith("/admin/support-requests")
+                  ? "admin-nav-item-active"
+                  : ""
+              }`}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 6h16v12H4zM4 7l8 6 8-6"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+              </svg>
+
+              <span>{t("supportRequests")}</span>
+            </Link>
+
+            <Link
               href="/admin/feedback"
               className={`admin-nav-item ${
                 pathname.startsWith("/admin/feedback")

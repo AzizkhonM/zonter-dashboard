@@ -36,7 +36,7 @@ type OrganizationRequest = {
     id: string;
     name: string | null;
     email: string;
-  };
+  } | null; // The account was deleted.
 };
 
 type SortColumn = "organization" | "type" | "user" | "status" | "created";
@@ -157,8 +157,8 @@ export default function OrganizationRequestsPage() {
 
       toast.error(
         error instanceof Error
-          ? tCommon(`errors.${error.message}`)
-          : tCommon("errors.SERVER_ERROR"),
+          ? tCommon(`organization.errors.${error.message}`)
+          : tCommon("organization.errors.SERVER_ERROR"),
       );
     } finally {
       setRejecting(false);
@@ -215,8 +215,8 @@ export default function OrganizationRequestsPage() {
 
       toast.error(
         error instanceof Error
-          ? tCommon(`errors.${error.message}`)
-          : tCommon("errors.SERVER_ERROR"),
+          ? tCommon(`organization.errors.${error.message}`)
+          : tCommon("organization.errors.SERVER_ERROR"),
       );
     } finally {
       setApproving(false);
@@ -253,6 +253,9 @@ export default function OrganizationRequestsPage() {
       : region;
   };
 
+  const getApplicantName = (user: OrganizationRequest["user"]) =>
+    user ? user.name || t("values.unnamedUser") : t("values.deletedUser");
+
   const filteredRequests =
     activeFilter === "ALL"
       ? requests
@@ -277,8 +280,8 @@ export default function OrganizationRequestsPage() {
         break;
 
       case "user":
-        comparison = (a.user.name || t("values.unnamedUser")).localeCompare(
-          b.user.name || t("values.unnamedUser"),
+        comparison = getApplicantName(a.user).localeCompare(
+          getApplicantName(b.user),
           locale,
           { sensitivity: "base" },
         );
@@ -474,11 +477,11 @@ export default function OrganizationRequestsPage() {
                   <td>
                     <div className="request-user">
                       <span className="request-user-name">
-                        {request.user.name || t("values.unnamedUser")}
+                        {getApplicantName(request.user)}
                       </span>
 
                       <span className="request-user-email">
-                        {request.user.email}
+                        {request.user?.email}
                       </span>
                     </div>
                   </td>
@@ -587,17 +590,26 @@ export default function OrganizationRequestsPage() {
 
                 <div className="request-detail-user">
                   <div className="request-detail-user-avatar">
-                    {(selectedRequest.user.name || selectedRequest.user.email)
+                    {(
+                      selectedRequest.user?.name ||
+                      selectedRequest.user?.email ||
+                      t("values.deletedUser")
+                    )
                       .charAt(0)
                       .toUpperCase()}
                   </div>
 
                   <div>
                     <strong>
-                      {selectedRequest.user.name || t("values.unnamedUser")}
+                      {getApplicantName(selectedRequest.user)}
                     </strong>
 
-                    <span>{selectedRequest.user.email}</span>
+                    <span>
+                      {selectedRequest.user
+                        ? selectedRequest.user.email
+                        : selectedRequest.status === "PENDING" &&
+                          tCommon("organization.errors.APPLICANT_NOT_FOUND")}
+                    </span>
                   </div>
                 </div>
               </section>
@@ -764,7 +776,11 @@ export default function OrganizationRequestsPage() {
                     type="button"
                     className="request-modal-approve"
                     onClick={() => setShowApproveConfirmation(true)}
-                    disabled={showRejectForm || showApproveConfirmation}
+                    disabled={
+                      !selectedRequest.user ||
+                      showRejectForm ||
+                      showApproveConfirmation
+                    }
                   >
                     {t("actions.approve")}
                   </button>

@@ -1,50 +1,21 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { requireAdminApi } from "@/lib/page-auth";
 import { logError } from "@/lib/safe-log";
 
 export async function GET() {
+  const headers = { "Cache-Control": "private, no-store" };
+
   try {
-    // 1. Authentication
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
-
-    if (!token) {
-      return NextResponse.json(
-        { error: "UNAUTHORIZED" },
-        { status: 401 },
-      );
+    // 1. SUPER_ADMIN only
+    const admin = await requireAdminApi();
+    if (admin instanceof Response) {
+      admin.headers.set("Cache-Control", headers["Cache-Control"]);
+      return admin;
     }
 
-    let decoded;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json(
-        { error: "INVALID_TOKEN" },
-        { status: 401 },
-      );
-    }
-
-    if (!decoded?.userId) {
-      return NextResponse.json(
-        { error: "INVALID_TOKEN" },
-        { status: 401 },
-      );
-    }
-
-    // 2. SUPER_ADMIN only
-    if (decoded.role !== "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "FORBIDDEN" },
-        { status: 403 },
-      );
-    }
-
-    // 3. Get requests
+    // 2. Get requests
     const requests = await prisma.organizationRequest.findMany({
       orderBy: {
         createdAt: "desc",
@@ -81,16 +52,19 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json({
-      success: true,
-      requests,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        requests,
+      },
+      { headers },
+    );
   } catch (error) {
     logError("GET_ORGANIZATION_REQUESTS_ERROR", error);
 
     return NextResponse.json(
       { error: "SERVER_ERROR" },
-      { status: 500 },
+      { status: 500, headers },
     );
   }
 }

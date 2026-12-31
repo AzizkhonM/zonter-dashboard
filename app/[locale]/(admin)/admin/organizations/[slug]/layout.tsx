@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getSession } from "@/lib/page-auth";
+import { getAdmin } from "@/lib/page-auth";
 import { prisma } from "@/lib/prisma";
 
 type Props = {
@@ -14,7 +14,7 @@ export async function generateMetadata({
   params,
 }: Props): Promise<Metadata> {
   // The name is private, and Next.js builds the title separately from the page.
-  if ((await getSession())?.role !== "SUPER_ADMIN") {
+  if (!(await getAdmin())) {
     return {
       title: "Organization | Zonter",
     };

@@ -11,7 +11,6 @@ import {
   registrationExpired,
 } from "@/lib/pending-registration";
 import { setSessionCookie } from "@/lib/session-cookie";
-import { notifyTelegram } from "@/lib/telegram";
 import { withSafeErrors } from "@/lib/safe-log";
 
 const refuse = (error: string, status = 400) =>
@@ -82,14 +81,6 @@ export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
   setSessionCookie(res.cookies, token);
   // The registration cookie stays: by the time this answer arrives, it may
   // belong to a newer registration. For this account it no longer works.
-
-  notifyTelegram(
-    `🆕 <b>New Zonter user verified</b>\n\n` +
-      `👤 <b>Name:</b> ${user.name ?? "—"}\n` +
-      `📧 <b>Email:</b> ${user.email}\n` +
-      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
-      `🔑 <b>Provider:</b> Email & Password`
-  );
 
   return res;
 });

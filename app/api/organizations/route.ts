@@ -5,15 +5,23 @@ import { Prisma } from "@prisma/client";
 import { verifyToken } from "@/lib/jwt";
 import { logError } from "@/lib/safe-log";
 import { r2 } from "@/lib/r2";
+import {
+  hasImageSignature,
+  IMAGE_TYPES,
+  type ImageType,
+} from "@/lib/image-signature";
+import { notifyTelegram } from "@/lib/telegram";
 import { cookies } from "next/headers";
 import { OrganizationType, Locale } from "@prisma/client";
-
-const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5 MB
 
 function isOrganizationType(value: string): value is OrganizationType {
   return Object.values(OrganizationType).includes(value as OrganizationType);
+}
+
+function isImageType(value: string): value is ImageType {
+  return IMAGE_TYPES.includes(value as ImageType);
 }
 
 function isLocale(value: string): value is Locale {
@@ -46,6 +54,24 @@ export async function POST(req: Request) {
 
     const userId = decoded.userId;
 
+    // The cookie can be older than the account's last change.
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        isActive: true,
+      },
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 404 });
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    }
+
     // 2. Only one pending request
     const pendingRequest = await prisma.organizationRequest.findFirst({
       where: {
@@ -65,7 +91,16 @@ export async function POST(req: Request) {
     }
 
     // 3. FormData
-    const formData = await req.formData();
+    let formData: FormData;
+
+    try {
+      formData = await req.formData();
+    } catch {
+      return NextResponse.json(
+        { error: "INVALID_REQUEST_BODY" },
+        { status: 400 },
+      );
+    }
 
     const name = String(formData.get("name") ?? "").trim();
 
@@ -112,9 +147,9 @@ export async function POST(req: Request) {
     let logoUrl: string | null = null;
 
     if (logo instanceof File && logo.size > 0) {
-      if (
-        !ALLOWED_TYPES.includes(logo.type as (typeof ALLOWED_TYPES)[number])
-      ) {
+      const contentType = logo.type;
+
+      if (!isImageType(contentType)) {
         return NextResponse.json(
           { error: "INVALID_LOGO_TYPE" },
           { status: 400 },
@@ -125,24 +160,32 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "LOGO_TOO_LARGE" }, { status: 400 });
       }
 
+      const buffer = Buffer.from(await logo.arrayBuffer());
+
+      // The type above is only what the sender says.
+      if (!hasImageSignature(buffer, contentType)) {
+        return NextResponse.json(
+          { error: "INVALID_LOGO_TYPE" },
+          { status: 400 },
+        );
+      }
+
       const extension =
-        logo.type === "image/png"
+        contentType === "image/png"
           ? "png"
-          : logo.type === "image/webp"
+          : contentType === "image/webp"
             ? "webp"
             : "jpg";
 
       const fileName = `${crypto.randomUUID()}.${extension}`;
       const key = `organization-logo/${fileName}`;
 
-      const buffer = Buffer.from(await logo.arrayBuffer());
-
       await r2.send(
         new PutObjectCommand({
           Bucket: process.env.R2_BUCKET_NAME!,
           Key: key,
           Body: buffer,
-          ContentType: logo.type,
+          ContentType: contentType,
         }),
       );
 
@@ -172,6 +215,8 @@ export async function POST(req: Request) {
       },
     });
 
+    notifyTelegram("ORGANIZATION_APPLICATION");
+
     return NextResponse.json(
       {
         success: true,
@@ -182,33 +227,7 @@ export async function POST(req: Request) {
   } catch (error) {
     logError("CREATE_ORGANIZATION_ERROR", error);
 
-    // DB unique constraint:
-    // one PENDING request per user
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      if (uploadedLogoKey) {
-        try {
-          await r2.send(
-            new DeleteObjectCommand({
-              Bucket: process.env.R2_BUCKET_NAME!,
-              Key: uploadedLogoKey,
-            }),
-          );
-        } catch (cleanupError) {
-          logError("R2_CLEANUP_ERROR", cleanupError);
-        }
-      }
-
-      return NextResponse.json(
-        { error: "PENDING_REQUEST_EXISTS" },
-        { status: 409 },
-      );
-    }
-
-    // Any other DB/server error:
-    // remove uploaded logo to avoid orphan file
+    // Without an application nothing refers to the uploaded logo.
     if (uploadedLogoKey) {
       try {
         await r2.send(
@@ -220,6 +239,26 @@ export async function POST(req: Request) {
       } catch (cleanupError) {
         logError("R2_CLEANUP_ERROR", cleanupError);
       }
+    }
+
+    // DB unique constraint:
+    // one PENDING request per user
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "PENDING_REQUEST_EXISTS" },
+        { status: 409 },
+      );
+    }
+
+    // DB foreign key: the account was deleted after it was checked
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    ) {
+      return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });

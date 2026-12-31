@@ -9,7 +9,6 @@ import {
   fetchDouble,
   runAfterResponse,
   sendMail,
-  telegramIsDown,
 } from "../support/doubles";
 import {
   createCode,
@@ -49,7 +48,7 @@ describe("login", () => {
       role: "USER",
     });
     await runAfterResponse();
-    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(fetchDouble).not.toHaveBeenCalled();
   });
 
   it("sends an administrator to the admin area", async () => {
@@ -158,12 +157,11 @@ describe("login", () => {
     expect(await prisma.emailVerification.count()).toBe(1);
   });
 
-  it("still works when Telegram is down", async () => {
+  it("does not use Telegram", async () => {
     const user = await createUser();
-    telegramIsDown();
     const response = await login(post({ email, password: PASSWORD }));
     await runAfterResponse();
-    expect(fetchDouble).toHaveBeenCalledOnce();
+    expect(fetchDouble).not.toHaveBeenCalled();
     expect(response.status).toBe(200);
     expect(await verifyToken(sessionCookie(response)!.value)).toEqual({
       userId: user.id,

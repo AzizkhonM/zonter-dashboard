@@ -4,7 +4,18 @@ import { logError } from "@/lib/safe-log";
 
 const TIMEOUT_MS = 5000;
 
-export async function sendTelegramMessage(message: string) {
+/**
+ * The only messages ZONTER sends to Telegram. They are fixed, so no caller can
+ * add personal data. The details are in the admin area.
+ */
+const MESSAGES = {
+  SUPPORT_REQUEST: "New support request received.",
+  ORGANIZATION_APPLICATION: "New organization application received.",
+} as const;
+
+type TelegramEvent = keyof typeof MESSAGES;
+
+export async function sendTelegramMessage(event: TelegramEvent) {
   if (MANUAL_TEST_MODE) return;
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -19,8 +30,7 @@ export async function sendTelegramMessage(message: string) {
     },
     body: JSON.stringify({
       chat_id: chatId,
-      text: message,
-      parse_mode: "HTML",
+      text: MESSAGES[event],
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -36,12 +46,15 @@ export async function sendTelegramMessage(message: string) {
   if (result?.ok !== true) throw new Error("TELEGRAM_NOT_OK");
 }
 
-/** Sends after the response. Never throws, so it cannot break sign-in. */
-export function notifyTelegram(message: string) {
+/**
+ * Sends after the response. Never throws, so it cannot undo or fail what was
+ * saved. Call it only after the database has confirmed the save.
+ */
+export function notifyTelegram(event: TelegramEvent) {
   try {
     after(async () => {
       try {
-        await sendTelegramMessage(message);
+        await sendTelegramMessage(event);
       } catch (error) {
         logError("TELEGRAM_NOTIFICATION_FAILED", error);
       }
