@@ -1,27 +1,15 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { requireAccountApi } from "@/lib/page-auth";
 import { notifyTelegram } from "@/lib/telegram";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 import { MAX_MESSAGE_LENGTH, MAX_SUBJECT_LENGTH } from "@/lib/support-request";
 
 export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value;
-
-    if (!token) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    let payload;
-
-    try {
-      payload = await verifyToken(token);
-    } catch {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
+    const account = await requireAccountApi();
+    if (account instanceof Response) return account;
 
     let body: { subject?: unknown; message?: unknown } | null;
 
@@ -61,18 +49,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "INVALID_REQUEST" }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 404 });
-    }
-
     await prisma.supportRequest.create({
       data: {
-        userId: user.id,
+        userId: account.userId,
         subject: trimmedSubject,
         message: trimmedMessage,
       },
@@ -86,6 +65,8 @@ export async function POST(req: Request) {
   } catch (error) {
     logError("SUPPORT_REQUEST_ERROR", error);
 
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status });
   }
 }

@@ -4,6 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CreateOrganizationPage from "@/app/[locale]/(dashboard)/dashboard/organizations/create/CreateOrganizationClient";
 import { POST } from "@/app/api/organizations/route";
+import { REFUSALS } from "@/lib/account-access";
 import { signToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
 import { r2 } from "@/lib/r2";
@@ -150,7 +151,13 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 const source = readFileSync("app/api/organizations/route.ts", "utf8");
-const codes = [...new Set([...source.matchAll(/error: "([A-Z_]+)"/g)].map(([, code]) => code))];
+const codes = [
+  ...new Set([
+    ...[...source.matchAll(/error: "([A-Z_]+)"/g)].map(([, code]) => code),
+    ...Object.values(REFUSALS).map(({ error }) => error), // From requireAccountApi().
+    "SERVER_ERROR", // From unexpectedError().
+  ]),
+];
 const improved = ["USER_NOT_FOUND", "FORBIDDEN", "INVALID_REQUEST_BODY", "INVALID_LOGO_TYPE"];
 
 describe("the messages", () => {

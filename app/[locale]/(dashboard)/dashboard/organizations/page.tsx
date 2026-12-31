@@ -1,4 +1,5 @@
 import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
@@ -666,7 +667,7 @@ export default async function OrganizationsPage({
     );
   } catch (error) {
     logError("DASHBOARD_ORGANIZATIONS_ERROR", error);
-
-    return <div>Invalid token</div>;
+    // Shows app/[locale]/error.tsx, which offers to try again.
+    throw new Error(unexpectedError(error).error);
   }
 }

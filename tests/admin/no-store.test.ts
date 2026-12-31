@@ -92,7 +92,7 @@ it.each(endpoints)("%s: a server error is not stored", async (_name, call) => {
 
   // While checking the administrator.
   const account = vi.spyOn(prisma.user, "findUnique").mockRejectedValue(failure);
-  await expectAnswer(await call(requestId), 500, "SERVER_ERROR");
+  await expectAnswer(await call(requestId), 503, "SERVICE_UNAVAILABLE");
   account.mockRestore();
 
   // After the check.

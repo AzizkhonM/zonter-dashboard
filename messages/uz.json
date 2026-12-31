@@ -460,6 +460,7 @@
         "INVALID_LOGO_TYPE": "Logo faylining tarkibi qo‘llab-quvvatlanadigan rasm formatiga mos emas. PNG, JPEG yoki WebP formatidagi rasm yuklang.",
         "LOGO_TOO_LARGE": "Logo hajmi 5 MB dan oshmasligi kerak.",
         "NETWORK_ERROR": "Serverga ulanib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.",
+        "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Arizangiz allaqachon saqlangan bo‘lishi mumkin. Birozdan so‘ng qayta urinib ko‘ring.",
         "SERVER_ERROR": "Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring."
       },
       "success": {
@@ -574,6 +575,8 @@
           "SUBJECT_TOO_SHORT": "Mavzu kamida 3 ta belgidan iborat bo‘lishi kerak.",
           "MESSAGE_TOO_SHORT": "Xabar kamida 10 ta belgidan iborat bo‘lishi kerak.",
           "USER_NOT_FOUND": "Foydalanuvchi topilmadi.",
+          "FORBIDDEN": "Hisobingizga ruxsat yo‘q. Qaytadan kiring.",
+          "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Xabaringiz allaqachon yuborilgan bo‘lishi mumkin, qayta yuborish esa takroriy xabar yaratishi mumkin. Biroz kuting.",
           "SERVER_ERROR": "Xatolik yuz berdi. Keyinroq qayta urinib ko‘ring."
         }
       },
@@ -748,6 +751,7 @@
         "UNAUTHORIZED": "Avtorizatsiya talab qilinadi.",
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "INVALID_TOKEN": "Sessiya yaroqsiz.",
+        "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Qayta urinishdan oldin sahifani yangilab, joriy holatni tekshiring.",
         "SERVER_ERROR": "Serverda xatolik yuz berdi.",
         "STATUS_CHANGED_CONCURRENTLY": "Boshqa administrator hozirgina bu tashkilot holatini o‘zgartirdi, shuning uchun sizning o‘zgarishingiz saqlanmadi. Qayta urinishdan oldin joriy holatni tekshiring.",
         "STATUS_ALREADY_SET": "Tashkilot allaqachon shu holatda.",
@@ -799,6 +803,11 @@
     }
   },
   "common": {
+    "errorPage": {
+      "title": "Sahifa vaqtincha ishlamayapti",
+      "description": "Sahifani yuklashda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.",
+      "retry": "Qayta urinish"
+    },
     "organization": {
       "types": {
         "company": "Kompaniya",

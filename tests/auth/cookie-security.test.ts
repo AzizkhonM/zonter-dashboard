@@ -10,8 +10,8 @@ import { POST as otpExpiry } from "@/app/api/auth/otp-expiry/route";
 import { POST as register } from "@/app/api/auth/register/route";
 import { POST as resend } from "@/app/api/auth/resend-otp/route";
 import { POST as verify } from "@/app/api/auth/verify/route";
+import { checkAccount } from "@/lib/account-access";
 import { signToken, verifyToken } from "@/lib/jwt";
-import { getSession } from "@/lib/page-auth";
 import { deriveKey, rememberRegistration } from "@/lib/pending-registration";
 import middleware from "@/middleware";
 import { cookieJar } from "../support/doubles";
@@ -129,7 +129,7 @@ describe("the registration cookie", () => {
     await expect(verifyToken(token)).rejects.toThrow("signature verification failed");
 
     cookieJar.set("token", token);
-    expect(await getSession()).toBeNull();
+    expect(await checkAccount()).toEqual({ status: "invalid-session", session: null });
     expect((await me()).status).toBe(401);
     for (const path of ["/dashboard", "/admin"]) {
       const response = await visit(path, token);

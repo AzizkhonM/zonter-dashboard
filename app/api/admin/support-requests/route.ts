@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/page-auth";
 import { prisma } from "@/lib/prisma";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 
 /** Only what the list shows. The message is loaded when a request is opened. */
@@ -37,9 +38,8 @@ export async function GET() {
     );
   } catch (error) {
     logError("GET_SUPPORT_REQUESTS_ERROR", error);
-    return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500, headers },
-    );
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }

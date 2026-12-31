@@ -1,57 +1,63 @@
 import { hasLocale } from "next-intl";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
-import { verifyToken } from "@/lib/jwt";
-import { prisma } from "@/lib/prisma";
+import {
+  checkAccount,
+  endSessionPath,
+  isRevoked,
+  REFUSALS,
+} from "@/lib/account-access";
+import type { JwtPayload } from "@/lib/jwt";
 
 type PageParams = Promise<{ locale: string }>;
 
 export type ProtectedPageProps = { params: PageParams };
 
-/** The signed-in person, or null without a valid cookie. */
-export async function getSession() {
-  const token = (await cookies()).get("token")?.value;
-  if (!token) return null;
-
-  try {
-    return await verifyToken(token);
-  } catch {
-    return null;
-  }
-}
-
 /**
- * The signed-in administrator, or null. The role in the cookie can be up to
- * seven days old, so the account itself decides on every request.
+ * Only for page titles, which must stay general for everyone else. Null also
+ * means that the database is unavailable, so this must never decide about access
+ * or end a session. Use requireAdmin() or requireAdminApi() for that.
  */
 export async function getAdmin() {
-  const session = await getSession();
-  if (session?.role !== "SUPER_ADMIN") return null;
-
-  const account = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { role: true, isActive: true },
-  });
-  return account?.role === "SUPER_ADMIN" && account.isActive ? session : null;
+  const account = await checkAccount("SUPER_ADMIN");
+  return account.status === "active" ? account.session : null;
 }
 
 /** Every admin API route calls this first and returns the response, if any. */
 export async function requireAdminApi() {
-  const admin = await getAdmin();
-  if (admin) return admin;
+  const account = await checkAccount("SUPER_ADMIN");
+  if (account.status === "active") return account.session;
 
-  const refuse = (error: string, status: number) =>
-    NextResponse.json({ error }, { status });
-  if (await getSession()) return refuse("FORBIDDEN", 403);
-  return (await cookies()).get("token")?.value
-    ? refuse("INVALID_TOKEN", 401)
-    : refuse("UNAUTHORIZED", 401);
+  // Administrators get the same answer for every kind of lost access.
+  const { error, status } = REFUSALS[isRevoked(account) ? "wrong-role" : account.status];
+  return NextResponse.json({ error }, { status });
 }
 
-async function redirectToLogin(params: PageParams): Promise<never> {
+/**
+ * Every API route for signed-in people calls this first and returns the
+ * response, if any. The extra fields are added to the body of a refusal.
+ */
+export async function requireAccountApi(extra: Record<string, unknown> = {}) {
+  const account = await checkAccount();
+  if (account.status === "active") return account.session;
+
+  const { error, status } = REFUSALS[account.status];
+  return NextResponse.json({ ...extra, error }, { status });
+}
+
+async function requirePage(role: JwtPayload["role"], params: PageParams) {
+  const account = await checkAccount(role);
+  if (account.status === "active") return account.session;
+
+  // The nearest error page offers to try again. The session stays as it is.
+  if (account.status === "unavailable") throw new Error("SERVICE_UNAVAILABLE");
+
   const { locale } = await params;
+  // The middleware only knows the cookie. It would send this person from the
+  // login page back here forever, so the outdated cookie is removed first.
+  if (isRevoked(account)) redirect(await endSessionPath(locale));
+
   const known = hasLocale(routing.locales, locale);
   redirect(`/${known ? locale : routing.defaultLocale}/login`);
 }
@@ -61,21 +67,7 @@ async function redirectToLogin(params: PageParams): Promise<never> {
  * can ask Next.js for a page without its layouts. The dashboard is only for
  * users: the login page sends an administrator on to the admin area.
  */
-export async function requireSession(params: PageParams) {
-  const session = await getSession();
-  return session?.role === "USER" ? session : redirectToLogin(params);
-}
+export const requireSession = (params: PageParams) => requirePage("USER", params);
 
 /** Every admin page calls this first. */
-export async function requireAdmin(params: PageParams) {
-  const admin = await getAdmin();
-  if (admin) return admin;
-
-  if ((await getSession())?.role === "SUPER_ADMIN") {
-    // The middleware only knows the cookie. It would send this person from the
-    // login page back here forever, so the outdated cookie is removed first.
-    const { locale } = await params;
-    redirect(`/api/auth/end-revoked-session?locale=${encodeURIComponent(locale)}`);
-  }
-  return redirectToLogin(params);
-}
+export const requireAdmin = (params: PageParams) => requirePage("SUPER_ADMIN", params);

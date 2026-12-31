@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 import { sendOrganizationEmail } from "@/lib/organization-email";
 
@@ -91,10 +92,9 @@ export async function GET(_request: Request, { params }: Params) {
   } catch (error) {
     logError("GET_ADMIN_ORGANIZATION_ERROR", error);
 
-    return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500, headers },
-    );
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }
 
@@ -386,9 +386,8 @@ export async function PATCH(request: Request, { params }: Params) {
   } catch (error) {
     logError("PATCH_ADMIN_ORGANIZATION_ERROR", error);
 
-    return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500, headers },
-    );
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }

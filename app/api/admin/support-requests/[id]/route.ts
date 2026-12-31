@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/page-auth";
 import { prisma } from "@/lib/prisma";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -38,10 +39,9 @@ export async function GET(_req: Request, { params }: RouteContext) {
     return NextResponse.json({ success: true, request }, { headers });
   } catch (error) {
     logError("GET_SUPPORT_REQUEST_ERROR", error);
-    return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500, headers },
-    );
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }
 
@@ -95,9 +95,8 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     return NextResponse.json({ success: true, request }, { headers });
   } catch (error) {
     logError("CLOSE_SUPPORT_REQUEST_ERROR", error);
-    return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500, headers },
-    );
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }

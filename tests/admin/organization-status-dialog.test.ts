@@ -159,7 +159,8 @@ const codes = [
   ...new Set(
     [...source.slice(source.indexOf("export async function PATCH")).matchAll(/error: "([A-Z_]+)"/g)]
       .map(([, code]) => code)
-      .concat("UNAUTHORIZED", "INVALID_TOKEN", "FORBIDDEN") // From requireAdminApi().
+      // From requireAdminApi() and unexpectedError().
+      .concat("UNAUTHORIZED", "INVALID_TOKEN", "FORBIDDEN", "SERVICE_UNAVAILABLE", "SERVER_ERROR")
   ),
 ];
 

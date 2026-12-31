@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as GET_ONE, PATCH } from "@/app/api/admin/support-requests/[id]/route";
 import { GET } from "@/app/api/admin/support-requests/route";
 import { POST as support } from "@/app/api/support/route";
+import { REFUSALS } from "@/lib/account-access";
 import { signToken, type JwtPayload } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
 import { MAX_MESSAGE_LENGTH, MAX_SUBJECT_LENGTH } from "@/lib/support-request";
@@ -123,7 +124,11 @@ describe("sending a request", () => {
 describe("the Help page", () => {
   it.each(Object.entries({ en, ru, uz }))("has a text in %s for every error code", (_locale, messages) => {
     const source = readFileSync("app/api/support/route.ts", "utf8");
-    const codes = [...source.matchAll(/error: "([A-Z_]+)"/g)].map(([, code]) => code);
+    const codes = [
+      ...[...source.matchAll(/error: "([A-Z_]+)"/g)].map(([, code]) => code),
+      ...Object.values(REFUSALS).map(({ error }) => error), // From requireAccountApi().
+      "SERVER_ERROR", // From unexpectedError().
+    ];
     const texts: Record<string, string> = messages.Dashboard.help.support.errors;
     expect(codes).toContain("INVALID_TOKEN");
     expect(codes.filter((code) => !texts[code]?.trim())).toEqual([]);

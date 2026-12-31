@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { verifyToken } from "@/lib/jwt";
+import { requireAccountApi } from "@/lib/page-auth";
+import { isDatabaseUnavailable, unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 import { r2 } from "@/lib/r2";
 import {
@@ -11,7 +12,6 @@ import {
   type ImageType,
 } from "@/lib/image-signature";
 import { notifyTelegram } from "@/lib/telegram";
-import { cookies } from "next/headers";
 import { OrganizationType, Locale } from "@prisma/client";
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -33,44 +33,10 @@ export async function POST(req: Request) {
 
   try {
     // 1. Auth
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
+    const account = await requireAccountApi();
+    if (account instanceof Response) return account;
 
-    if (!token) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    let decoded;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
-
-    if (!decoded?.userId) {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
-
-    const userId = decoded.userId;
-
-    // The cookie can be older than the account's last change.
-    const user = await prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-      select: {
-        isActive: true,
-      },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 404 });
-    }
-
-    if (!user.isActive) {
-      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-    }
+    const { userId } = account;
 
     // 2. Only one pending request
     const pendingRequest = await prisma.organizationRequest.findFirst({
@@ -227,8 +193,9 @@ export async function POST(req: Request) {
   } catch (error) {
     logError("CREATE_ORGANIZATION_ERROR", error);
 
-    // Without an application nothing refers to the uploaded logo.
-    if (uploadedLogoKey) {
+    // Without an application nothing refers to the uploaded logo. If the
+    // connection broke, the application may be saved, so the logo stays.
+    if (uploadedLogoKey && !isDatabaseUnavailable(error)) {
       try {
         await r2.send(
           new DeleteObjectCommand({
@@ -261,6 +228,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 404 });
     }
 
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status });
   }
 }

@@ -1,21 +1,15 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { isPasswordTooLong } from "@/lib/account-rules";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { requireAccountApi } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 
 export async function PATCH(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value;
-
-    if (!token) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    const payload = await verifyToken(token);
+    const account = await requireAccountApi();
+    if (account instanceof Response) return account;
 
     const { currentPassword, newPassword, confirmPassword } = await req.json();
 
@@ -47,7 +41,7 @@ export async function PATCH(req: Request) {
 
     const user = await prisma.user.findUnique({
       where: {
-        id: payload.userId,
+        id: account.userId,
       },
       select: {
         password: true,
@@ -79,7 +73,7 @@ export async function PATCH(req: Request) {
 
     const updatedUser = await prisma.user.update({
       where: {
-        id: payload.userId,
+        id: account.userId,
       },
       data: {
         password: hashedPassword,
@@ -96,6 +90,8 @@ export async function PATCH(req: Request) {
   } catch (error) {
     logError("PASSWORD_UPDATE_ERROR", error);
 
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status });
   }
 }

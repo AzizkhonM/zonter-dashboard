@@ -28,6 +28,7 @@ export default function CreateOrganizationPage() {
     INVALID_COUNTRY: "organization.errors.INVALID_COUNTRY",
     INVALID_LOGO_TYPE: "organization.errors.INVALID_LOGO_TYPE",
     LOGO_TOO_LARGE: "organization.errors.LOGO_TOO_LARGE",
+    SERVICE_UNAVAILABLE: "organization.errors.SERVICE_UNAVAILABLE",
     SERVER_ERROR: "organization.errors.SERVER_ERROR",
   } as const;
 

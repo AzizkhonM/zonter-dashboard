@@ -1,4 +1,5 @@
 import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
@@ -369,6 +370,7 @@ export default async function Dashboard({ params }: ProtectedPageProps) {
     );
   } catch (error) {
     logError("DASHBOARD_PAGE_ERROR", error);
-    return <div>Invalid token</div>;
+    // Shows app/[locale]/error.tsx, which offers to try again.
+    throw new Error(unexpectedError(error).error);
   }
 }

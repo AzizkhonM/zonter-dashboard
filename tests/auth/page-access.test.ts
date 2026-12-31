@@ -65,6 +65,7 @@ function expectNothingWasRead() {
 
 beforeEach(async () => {
   await createUser({ id: admin.userId, role: admin.role });
+  await createUser({ id: user.userId, email: "user@zonter.test" });
   for (const query of queries) query.mockClear();
   vi.mocked(getTranslations).mockClear();
 });

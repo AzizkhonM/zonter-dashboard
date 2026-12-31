@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateMetadata } from "@/app/[locale]/(admin)/admin/organizations/[slug]/layout";
 import { GET as endRevokedSession } from "@/app/api/auth/end-revoked-session/route";
 import { POST as login } from "@/app/api/auth/login/route";
+import { endSessionPath } from "@/lib/account-access";
 import { signToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
 import middleware from "@/middleware";
@@ -100,10 +101,8 @@ async function open(file: string, locale = "en") {
   }
 }
 
-const end = (locale = "en") =>
-  endRevokedSession(
-    new Request(`${origin}/api/auth/end-revoked-session?locale=${encodeURIComponent(locale)}`)
-  );
+const end = async (locale = "en") =>
+  endRevokedSession(new Request(`${origin}${await endSessionPath(locale)}`));
 
 const visitLogin = (token?: string) =>
   middleware(
@@ -136,7 +135,7 @@ describe.each(revocations)("an administrator who %s, with the old login", (_how,
   beforeEach(revoke);
 
   it.each(pages)("cannot open %s", async (file) => {
-    expect(await open(file)).toBe("/api/auth/end-revoked-session?locale=en");
+    expect(await open(file)).toBe(await endSessionPath("en"));
   });
 
   it.each(handlers)("cannot use %s", async (name, handler) => {
@@ -184,7 +183,7 @@ describe("changing the role back or forward", () => {
     const old = await signToken({ userId: adminId, role: "USER" });
     await setRole("SUPER_ADMIN");
     cookieJar.set("token", old);
-    expect(await open(pages[0])).toBe("/en/login");
+    expect(await open(pages[0])).toBe(await endSessionPath("en"));
     expect((await call(...handlers[0])).status).toBe(403);
   });
 });
@@ -192,7 +191,10 @@ describe("changing the role back or forward", () => {
 describe("ending a revoked session", () => {
   it.each([
     ["a current administrator", () => cookieJar.get("token")!.value],
-    ["an ordinary user", () => signToken({ userId: "user-1", role: "USER" })],
+    ["an ordinary user", async () => {
+      const user = await prisma.user.findUniqueOrThrow({ where: { email: "applicant@zonter.test" } });
+      return signToken({ userId: user.id, role: "USER" });
+    }],
   ])("does not sign out %s", async (_who, token) => {
     cookieJar.set("token", await token());
     const response = await end();
@@ -214,8 +216,8 @@ it("nobody gets in while the role cannot be read", async () => {
   await expect(open(pages[0])).rejects.toThrow();
   for (const [name, handler] of handlers) {
     const response = await call(name, handler);
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: "SERVER_ERROR" });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "SERVICE_UNAVAILABLE" });
   }
   expectNoneOf(logs.text(), { email });
 });

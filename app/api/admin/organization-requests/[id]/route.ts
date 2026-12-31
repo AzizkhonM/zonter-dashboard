@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
 import { logError } from "@/lib/safe-log";
 import { sendOrganizationEmail } from "@/lib/organization-email";
 import { createSlugBase } from "@/lib/organization-slug";
@@ -400,9 +401,8 @@ export async function POST(
       );
     }
 
-    return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500, headers },
-    );
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }
