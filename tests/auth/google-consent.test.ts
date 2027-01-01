@@ -124,7 +124,7 @@ describe("before the confirmation", () => {
   });
 
   it("somebody who was signed in here is signed out", async () => {
-    const other = await createUser({ email: otherEmail });
+    const other = await createUser({ email: otherEmail }, { ageConfirmed: false });
     cookieJar.set("token", await signToken({ userId: other.id, role: "USER" }));
     expect(await googleSignIn()).toBe(CONFIRM);
     expect(cookieJar.get("token")!.value).toBe("");
@@ -132,8 +132,8 @@ describe("before the confirmation", () => {
     expect(await prisma.policyAcceptance.count({ where: { userId: other.id } })).toBe(0);
   });
 
-  it("an active account needs no confirmation yet and is not changed", async () => {
-    const before = await createUser();
+  it("an active account signs in without this confirmation and is not changed", async () => {
+    const before = await createUser({}, { ageConfirmed: false });
     await googleSignIn(otherEmail);
     expect(await googleSignIn()).toBe("/dashboard");
     expect(await everything()).toEqual({ users: [before], codes: [], acceptances: [] });

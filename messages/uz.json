@@ -321,6 +321,14 @@
     "GOOGLE_SESSION_EXPIRED": "Google orqali kirish muddati tugadi. Iltimos, Google orqali qaytadan kiring.",
     "GOOGLE_SIGN_IN_AGAIN": "Bu hisob oʻzgargan. Iltimos, Google orqali qaytadan kiring.",
     "POLICY_CHANGED": "Tasdiqlash matni oʻzgargan. Iltimos, sahifani yangilang.",
+    "ACCOUNT_CHANGED": "Hisobga kirish holati o‘zgardi. Sahifani yangilang.",
+    "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
+    "confirmAge": {
+      "title": "Yoshingizni tasdiqlang",
+      "description": "Siz quyidagi hisob bilan kirgansiz:",
+      "submit": "Davom etish",
+      "logout": "Chiqish"
+    },
     "googleConfirm": {
       "title": "Oxirgi qadam",
       "description": "Siz Google orqali quyidagi hisob bilan kirmoqdasiz:",
@@ -462,6 +470,7 @@
         "UNAUTHORIZED": "Avtorizatsiyadan o‘tish talab qilinadi.",
         "INVALID_TOKEN": "Sessiya yaroqsiz. Qaytadan kiring.",
         "USER_NOT_FOUND": "Hisobingiz topilmadi. Qaytadan kiring.",
+        "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
         "FORBIDDEN": "Hisobingiz faol emas, shuning uchun tashkilot yaratish so‘rovini yubora olmaysiz.",
         "INVALID_REQUEST_BODY": "Forma ma’lumotlarini qayta ishlab bo‘lmadi. Sahifani yangilab, qayta urinib ko‘ring.",
         "PENDING_REQUEST_EXISTS": "Sizda allaqachon ko‘rib chiqilayotgan tashkilot so‘rovi mavjud.",
@@ -586,6 +595,7 @@
           "SUBJECT_TOO_SHORT": "Mavzu kamida 3 ta belgidan iborat bo‘lishi kerak.",
           "MESSAGE_TOO_SHORT": "Xabar kamida 10 ta belgidan iborat bo‘lishi kerak.",
           "USER_NOT_FOUND": "Foydalanuvchi topilmadi.",
+          "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
           "FORBIDDEN": "Hisobingizga ruxsat yo‘q. Qaytadan kiring.",
           "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Xabaringiz allaqachon yuborilgan bo‘lishi mumkin, qayta yuborish esa takroriy xabar yaratishi mumkin. Biroz kuting.",
           "SERVER_ERROR": "Xatolik yuz berdi. Keyinroq qayta urinib ko‘ring."
@@ -760,6 +770,7 @@
       "errors": {
         "ORGANIZATION_NOT_FOUND": "Tashkilot topilmadi.",
         "UNAUTHORIZED": "Avtorizatsiya talab qilinadi.",
+        "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "INVALID_TOKEN": "Sessiya yaroqsiz.",
         "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Qayta urinishdan oldin sahifani yangilab, joriy holatni tekshiring.",
@@ -859,6 +870,7 @@
       "errors": {
         "UNAUTHORIZED": "Avtorizatsiya talab qilinadi.",
         "INVALID_TOKEN": "Sessiya yaroqsiz.",
+        "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "REQUEST_NOT_FOUND": "Tashkilot so‘rovi topilmadi.",
         "REQUEST_ALREADY_REVIEWED": "Bu tashkilot so‘rovi allaqachon ko‘rib chiqilgan.",

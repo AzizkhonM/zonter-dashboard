@@ -321,6 +321,14 @@
     "GOOGLE_SESSION_EXPIRED": "Your Google sign-in has expired. Please sign in with Google again.",
     "GOOGLE_SIGN_IN_AGAIN": "This account has changed. Please sign in with Google again.",
     "POLICY_CHANGED": "The statement has changed. Please reload the page.",
+    "ACCOUNT_CHANGED": "Your sign-in has changed. Please reload the page.",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again in a moment.",
+    "confirmAge": {
+      "title": "Confirm your age",
+      "description": "You are signed in as",
+      "submit": "Continue",
+      "logout": "Log out"
+    },
     "googleConfirm": {
       "title": "One last step",
       "description": "You are signing in with Google as",
@@ -462,6 +470,7 @@
         "UNAUTHORIZED": "Authorization is required.",
         "INVALID_TOKEN": "Your session is invalid. Please log in again.",
         "USER_NOT_FOUND": "Your account could not be found. Please sign in again.",
+        "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
         "FORBIDDEN": "Your account is inactive and cannot submit an organization application.",
         "INVALID_REQUEST_BODY": "The form data could not be processed. Please refresh the page and try again.",
         "PENDING_REQUEST_EXISTS": "You already have an organization request under review.",
@@ -586,6 +595,7 @@
           "SUBJECT_TOO_SHORT": "The subject must be at least 3 characters long.",
           "MESSAGE_TOO_SHORT": "The message must be at least 10 characters long.",
           "USER_NOT_FOUND": "User not found.",
+          "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
           "FORBIDDEN": "Your account does not have access. Please sign in again.",
           "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Your message may already have been sent, so sending it again could create a duplicate. Please wait a moment.",
           "SERVER_ERROR": "Something went wrong. Please try again later."
@@ -760,6 +770,7 @@
       "errors": {
         "ORGANIZATION_NOT_FOUND": "Organization not found.",
         "UNAUTHORIZED": "Authorization is required.",
+        "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
         "FORBIDDEN": "You do not have permission to perform this action.",
         "INVALID_TOKEN": "The session is invalid.",
         "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Reload the page to see the current status before trying again.",
@@ -859,6 +870,7 @@
       "errors": {
         "UNAUTHORIZED": "Authorization is required.",
         "INVALID_TOKEN": "The session is invalid.",
+        "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
         "FORBIDDEN": "You do not have permission to perform this action.",
         "REQUEST_NOT_FOUND": "Organization request not found.",
         "REQUEST_ALREADY_REVIEWED": "This organization request has already been reviewed.",

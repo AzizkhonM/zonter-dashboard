@@ -3,14 +3,19 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
 import {
+  ageConfirmationFor,
   checkAccount,
   endSessionPath,
   isRevoked,
   REFUSALS,
+  type AccountCheck,
 } from "@/lib/account-access";
 import type { JwtPayload } from "@/lib/jwt";
+import { AGE_POLICY } from "@/lib/policy-acceptance";
 
 type PageParams = Promise<{ locale: string }>;
+
+const HOME = { USER: "/dashboard", SUPER_ADMIN: "/admin" } as const;
 
 export type ProtectedPageProps = { params: PageParams };
 
@@ -46,10 +51,8 @@ export async function requireAccountApi(extra: Record<string, unknown> = {}) {
   return NextResponse.json({ ...extra, error }, { status });
 }
 
-async function requirePage(role: JwtPayload["role"], params: PageParams) {
-  const account = await checkAccount(role);
-  if (account.status === "active") return account.session;
-
+/** Sends a person to the page where they can continue. */
+async function leavePage(account: AccountCheck, params: PageParams): Promise<never> {
   // The nearest error page offers to try again. The session stays as it is.
   if (account.status === "unavailable") throw new Error("SERVICE_UNAVAILABLE");
 
@@ -59,7 +62,16 @@ async function requirePage(role: JwtPayload["role"], params: PageParams) {
   if (isRevoked(account)) redirect(await endSessionPath(locale));
 
   const known = hasLocale(routing.locales, locale);
-  redirect(`/${known ? locale : routing.defaultLocale}/login`);
+  const goTo = (path: string) =>
+    redirect(`/${known ? locale : routing.defaultLocale}${path}`);
+  if (account.status === "age-unconfirmed") return goTo("/confirm-age");
+  if (account.status === "active") return goTo(HOME[account.session.role]);
+  return goTo("/login");
+}
+
+async function requirePage(role: JwtPayload["role"], params: PageParams) {
+  const account = await checkAccount(role);
+  return account.status === "active" ? account.session : leavePage(account, params);
 }
 
 /**
@@ -71,3 +83,19 @@ export const requireSession = (params: PageParams) => requirePage("USER", params
 
 /** Every admin page calls this first. */
 export const requireAdmin = (params: PageParams) => requirePage("SUPER_ADMIN", params);
+
+/**
+ * Only for the page that asks for the age. It is the one page for an account
+ * that still has to confirm it, and everybody else is sent away from it.
+ */
+export async function requireUnconfirmedAccount(params: PageParams) {
+  const account = await checkAccount();
+  if (account.status !== "age-unconfirmed") return leavePage(account, params);
+
+  const { userId, role } = account.session;
+  return {
+    email: account.email,
+    home: HOME[role],
+    confirmation: ageConfirmationFor(userId, AGE_POLICY.version),
+  };
+}

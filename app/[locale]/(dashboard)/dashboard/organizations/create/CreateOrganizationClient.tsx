@@ -21,6 +21,7 @@ export default function CreateOrganizationPage() {
     INVALID_TOKEN: "organization.errors.INVALID_TOKEN",
     USER_NOT_FOUND: "organization.errors.USER_NOT_FOUND",
     FORBIDDEN: "organization.errors.FORBIDDEN",
+    AGE_CONFIRMATION_REQUIRED: "organization.errors.AGE_CONFIRMATION_REQUIRED",
     INVALID_REQUEST_BODY: "organization.errors.INVALID_REQUEST_BODY",
     PENDING_REQUEST_EXISTS: "organization.errors.PENDING_REQUEST_EXISTS",
     INVALID_NAME: "organization.errors.INVALID_NAME",

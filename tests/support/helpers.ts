@@ -28,12 +28,28 @@ export function logoutRequest(site?: string) {
   });
 }
 
-export async function createUser(data: Partial<Prisma.UserCreateInput> = {}) {
+/** What an account has once its owner has confirmed the current statement. */
+export const ageAcceptance = {
+  type: "AGE_18_PLUS",
+  version: AGE_POLICY.version,
+  locale: "EN",
+} satisfies Prisma.PolicyAcceptanceCreateWithoutUserInput;
+
+/**
+ * An active account has confirmed the age, like every account that the app has
+ * opened. Use ageConfirmed: false for one from before that was asked. An
+ * inactive account never has an acceptance here: it was never open.
+ */
+export async function createUser(
+  data: Partial<Prisma.UserCreateInput> = {},
+  { ageConfirmed = data.isActive ?? true } = {}
+) {
   return prisma.user.create({
     data: {
       email: "player@zonter.test",
       name: "Test Player",
       isActive: true,
+      ...(ageConfirmed && { policyAcceptances: { create: ageAcceptance } }),
       ...data,
       password: data.password ?? (await bcrypt.hash(PASSWORD, 4)),
     },

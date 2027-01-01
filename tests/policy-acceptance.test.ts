@@ -1,9 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { createUser } from "./support/helpers";
+import { createUser as createAccount } from "./support/helpers";
 
 type Fields = Partial<Prisma.PolicyAcceptanceUncheckedCreateInput>;
+
+// These tests save every acceptance themselves.
+const createUser = (data?: Parameters<typeof createAccount>[0]) =>
+  createAccount(data, { ageConfirmed: false });
 
 const first = { type: "AGE_18_PLUS", version: "1", locale: "EN" } as const;
 const accept = (data: Fields = {}) =>

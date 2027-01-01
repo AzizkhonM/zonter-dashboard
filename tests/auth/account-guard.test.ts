@@ -255,7 +255,125 @@ describe.each(["USER", "SUPER_ADMIN"] as const)("a %s session on the other role'
   });
 });
 
+// The only route that an account may use without a confirmation, to give it.
+const CONFIRM_AGE = "POST app/api/auth/confirm-age/route.ts";
+const removeConfirmation: [string, () => Promise<unknown>][] = [
+  ["no confirmation", () => prisma.policyAcceptance.deleteMany()],
+  [
+    "only a confirmation of an older version",
+    () => prisma.policyAcceptance.updateMany({ data: { version: "0" } }),
+  ],
+  [
+    "only an acceptance of another policy",
+    () => prisma.policyAcceptance.updateMany({ data: { type: "TERMS_OF_SERVICE" } }),
+  ],
+  [
+    "only somebody else's confirmation",
+    async () => {
+      const { id } = await createUser({ email: "other@zonter.test" }, { ageConfirmed: false });
+      await prisma.policyAcceptance.deleteMany({ where: { userId: ids.SUPER_ADMIN } });
+      await prisma.policyAcceptance.updateMany({ data: { userId: id } });
+    },
+  ],
+];
+
+describe.each(removeConfirmation)("an active account with %s", (_what, remove) => {
+  /** Everything that the pages and routes could do after the check. */
+  const watchQueries = () => {
+    const spies = [vi.spyOn(prisma, "$transaction"), vi.spyOn(prisma.user, "update")];
+    for (const model of [
+      prisma.organization,
+      prisma.organizationMember,
+      prisma.organizationRequest,
+      prisma.supportRequest,
+    ]) {
+      const queries = model as unknown as Record<"findMany" | "findFirst" | "findUnique" | "create" | "update", () => Promise<unknown>>;
+      for (const method of ["findMany", "findFirst", "findUnique", "create", "update"] as const)
+        spies.push(vi.spyOn(queries, method) as never);
+    }
+    return () => spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+  };
+
+  it("is led to the confirmation by every page, which reads nothing else", async () => {
+    await remove();
+    const lookup = vi.spyOn(prisma.user, "findUnique");
+    const expectNoQuery = watchQueries();
+    for (const [file, role] of pages) {
+      // The largest age of a session from the released version.
+      cookieJar.set("token", await releasedToken(ids[role], role, 7 * 24 * 60 * 60 - 60));
+      for (const locale of ["uz", "en", "ru"]) {
+        lookup.mockClear();
+        expect(await openPage(file, locale), file).toBe(`/${locale}/confirm-age`);
+        expect(lookup, file).toHaveBeenCalledOnce();
+      }
+      expect(await openPage(file, "a.b"), file).toBe("/uz/confirm-age");
+    }
+    await signInAs("USER");
+    expect(await openDashboardLayout()).toBe("/en/confirm-age");
+    expectNoQuery();
+  });
+
+  it("is refused by every route, which reads and changes nothing else", async () => {
+    await remove();
+    expect(apis.map(([name]) => name)).toContain(CONFIRM_AGE);
+    const lookup = vi.spyOn(prisma.user, "findUnique");
+    const expectNoQuery = watchQueries();
+    for (const [name, role, handler] of apis.filter(([name]) => name !== CONFIRM_AGE)) {
+      await signInAs(role);
+      lookup.mockClear();
+      const response = await call(name, handler);
+      expect(response.status, name).toBe(403);
+      expect(await response.json(), name).toEqual({
+        ...(/auth\/(me|profile)\//.test(name) && { user: null }),
+        ...(name.includes("auth/me/") && { step: "age_confirmation_required" }),
+        error: "AGE_CONFIRMATION_REQUIRED",
+      });
+      expect(response.headers.getSetCookie(), name).toEqual([]);
+      expect(response.headers.get("cache-control"), name).toBe(
+        role === "SUPER_ADMIN" ? "private, no-store" : null
+      );
+      expect(lookup, name).toHaveBeenCalledOnce();
+    }
+    expectNoQuery();
+  });
+
+  it("is not told the title of an organization", async () => {
+    await remove();
+    await signInAs("SUPER_ADMIN");
+    expect(await generateMetadata({ children: null, params: params() })).toEqual({
+      title: "Organization | Zonter",
+    });
+  });
+
+  it.each(revocations)("and that was %s is refused, not asked", async (_how, status, error, revoke) => {
+    await remove();
+    for (const role of ["USER", "SUPER_ADMIN"] as const) {
+      await signInAs(role);
+      await revoke(role);
+      for (const [file] of pages.filter(([, owner]) => owner === role)) {
+        expect(await openPage(file), file).toBe(await endSessionPath("en"));
+      }
+      for (const [name, , handler] of apis.filter(([, owner]) => owner === role)) {
+        const response = await call(name, handler);
+        expect(response.status, name).toBe(role === "USER" ? status : 403);
+        expect((await response.json()).error, name).toBe(role === "USER" ? error : "FORBIDDEN");
+      }
+    }
+  });
+});
+
 describe("the order of the account checks", () => {
+  it.each(["USER", "SUPER_ADMIN"] as const)("asks for the age last when %s is required", async (required) => {
+    await prisma.policyAcceptance.deleteMany();
+    const session = { userId: ids.USER, role: "USER" };
+    await signInAs("USER");
+    expect(await checkAccount(required)).toEqual(
+      required === "USER"
+        ? { status: "age-unconfirmed", session, email: "player@zonter.test" }
+        : { status: "wrong-role", session }
+    );
+  });
+
   const set = (data: { role?: Role; isActive?: boolean }) =>
     prisma.user.update({ where: { id: ids.USER }, data });
 

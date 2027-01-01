@@ -36,6 +36,7 @@ import {
   startRegistration,
   WRONG_CODE,
 } from "../support/helpers";
+import { changeWhileWaiting } from "../support/locks";
 
 /**
  * A closed account was open once, so it has a policy acceptance, and is inactive
@@ -186,32 +187,10 @@ describe("a closed account", () => {
 });
 
 describe("an account that changes between the first look and the lock", () => {
-  /** Holds the account's row until the request waits for it, then changes it. */
-  async function changeWhileWaiting(
-    request: () => Promise<Response>,
-    change: (tx: Prisma.TransactionClient) => Promise<unknown>
-  ) {
-    const { pending } = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-      const pending = request();
-      for (let i = 0; ; i++) {
-        const [{ waiting }] = await prisma.$queryRaw<[{ waiting: number }]>`
-          SELECT count(*)::int AS waiting FROM pg_stat_activity
-          WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`;
-        if (waiting === 1) break;
-        if (i === 200) throw new Error("The request did not wait.");
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      await change(tx);
-      return { pending };
-    }, { timeout: 10_000 });
-    return pending;
-  }
-
   it.each(requests)("is refused for %s once it is closed", async (_how, request, status, error) => {
     await allowNewCode(_how);
     const before = await everything();
-    const response = await changeWhileWaiting(request, (tx) =>
+    const response = await changeWhileWaiting(userId, request, (tx) =>
       tx.policyAcceptance.create({ data: { userId, ...acceptance } })
     );
     expect([response.status, await response.json()]).toEqual([status, { error }]);
@@ -228,6 +207,7 @@ describe("an account that changes between the first look and the lock", () => {
     const { id } = await close();
     await passTime();
     const response = await changeWhileWaiting(
+      userId,
       () => login(post({ email, password: PASSWORD, locale: "en" })),
       (tx) => tx.policyAcceptance.update({ where: { id }, data: { userId: null } })
     );

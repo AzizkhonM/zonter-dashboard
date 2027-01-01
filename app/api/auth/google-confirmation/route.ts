@@ -7,16 +7,11 @@ import { readGoogleSignIn } from "@/lib/pending-google";
 import { invalidRequest, readTextFields } from "@/lib/pending-registration";
 import { AGE_POLICY, readAgeConsent } from "@/lib/policy-acceptance";
 import { withSafeErrors } from "@/lib/safe-log";
+import { isFromAnotherSite } from "@/lib/same-origin";
 import { clearPendingGoogleCookie, setSessionCookie } from "@/lib/session-cookie";
 
 const refuse = (error: string, status: number) =>
   NextResponse.json({ error }, { status });
-
-/** Other websites must not answer for the visitor. Only browsers send this header. */
-function isFromAnotherSite(req: Request) {
-  const site = req.headers.get("sec-fetch-site");
-  return site !== null && site !== "same-origin";
-}
 
 /** The person confirms their age, and only now gets an account and a session. */
 export const POST = withSafeErrors("GOOGLE_CONFIRMATION_ERROR", async (req: Request) => {

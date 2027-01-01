@@ -100,6 +100,10 @@ export default function DashboardShell({ children }: DashboardShellProps) {
 
         if (!res.ok) {
           console.log("Failed to fetch user:", res.status);
+          // This tab is older than the question. The server leads the page to it.
+          if ((await res.json()).error === "AGE_CONFIRMATION_REQUIRED") {
+            window.location.reload();
+          }
           return;
         }
 

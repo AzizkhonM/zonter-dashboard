@@ -26,9 +26,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       try {
         const response = await fetch("/api/auth/me");
 
-        if (!response.ok) return;
-
         const data = await response.json();
+
+        if (!response.ok) {
+          // This tab is older than the question. The server leads the page to it.
+          if (data.error === "AGE_CONFIRMATION_REQUIRED") {
+            window.location.reload();
+          }
+          return;
+        }
 
         if (data.user) {
           setUser({

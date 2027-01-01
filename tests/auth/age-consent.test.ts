@@ -128,7 +128,7 @@ describe("registration", () => {
   });
 
   it("of an active account changes nothing", async () => {
-    await createUser();
+    await createUser({}, { ageConfirmed: false });
     await expectAnswer(await register(post(body)), 400, "USER_EXISTS");
     expect(await acceptances()).toEqual([]);
   });
@@ -141,7 +141,7 @@ describe("verification after a registration", () => {
   });
 
   it("takes the time, version and account only from the server", async () => {
-    const other = await createUser({ email: "other@zonter.test" });
+    const other = await createUser({ email: "other@zonter.test" }, { ageConfirmed: false });
     const forged = { acceptedAt: "2000-01-01T00:00:00Z", version: "9", type: "PRIVACY_POLICY", userId: other.id };
     await start({ ...forged, ageConsent: forged });
     await expectVerified(await verify(post({ email, code: lastEmailedCode(), ...forged, ageConsent: forged })));
@@ -378,7 +378,7 @@ describe("when saving fails", () => {
 });
 
 it("an active account without an acceptance signs in as before", async () => {
-  await createUser();
+  await createUser({}, { ageConfirmed: false });
   const response = await login(post({ email, password: PASSWORD }));
   expect(response.status).toBe(200);
   expect(sessionCookie(response)).toBeDefined();
