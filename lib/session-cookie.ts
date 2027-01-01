@@ -1,7 +1,7 @@
 import type { NextResponse } from "next/server";
 
 /** Fits the cookies of a response and of cookies() from next/headers. */
-type CookieWriter = Pick<NextResponse["cookies"], "set">;
+export type CookieWriter = Pick<NextResponse["cookies"], "set">;
 
 const NAME = "token";
 
@@ -24,6 +24,22 @@ export function setSessionCookie(cookies: CookieWriter, token: string) {
 /** Signs the browser out. */
 export function clearSessionCookie(cookies: CookieWriter) {
   cookies.set(NAME, "", { ...attributes(), expires: new Date(0) });
+}
+
+/** A Google sign-in that still needs the age confirmation. It is never a login. */
+export const PENDING_GOOGLE_COOKIE = "pending_google";
+
+export function setPendingGoogleCookie(
+  cookies: CookieWriter,
+  token: string,
+  maxAge: number
+) {
+  // The confirmation page reads it too, so it cannot be limited to the API.
+  cookies.set(PENDING_GOOGLE_COOKIE, token, { ...attributes(), maxAge });
+}
+
+export function clearPendingGoogleCookie(cookies: CookieWriter) {
+  cookies.set(PENDING_GOOGLE_COOKIE, "", { ...attributes(), expires: new Date(0) });
 }
 
 /** Shows which browser started a registration. It is never a login. */

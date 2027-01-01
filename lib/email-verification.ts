@@ -18,6 +18,13 @@ const BLOCK_TIME = 10 * MINUTE;
 type Tx = Prisma.TransactionClient;
 type Account = Pick<User, "id" | "email" | "password">;
 
+/** Load this with an account, to know whether it was ever open. */
+export const OPENED_BEFORE = {
+  policyAcceptances: { select: { id: true }, take: 1 },
+} satisfies Prisma.UserInclude;
+
+export type AccountWithHistory = Prisma.UserGetPayload<{ include: typeof OPENED_BEFORE }>;
+
 /**
  * Locks the account's row, so everything that reads and then changes its codes,
  * password or status happens one request at a time. A transaction alone would
@@ -28,7 +35,7 @@ type Account = Pick<User, "id" | "email" | "password">;
  */
 export function withLockedUser<T>(
   where: { id: string } | { email: string },
-  work: (tx: Tx, user: User | null) => Promise<T>
+  work: (tx: Tx, user: AccountWithHistory | null) => Promise<T>
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -37,7 +44,7 @@ export function withLockedUser<T>(
           ? Prisma.sql`"id" = ${where.id}`
           : Prisma.sql`"email" = ${where.email}`;
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE ${match} FOR UPDATE`;
-      return work(tx, await tx.user.findUnique({ where }));
+      return work(tx, await tx.user.findUnique({ where, include: OPENED_BEFORE }));
     },
     {
       // Each query must see what the previous lock holder saved.
@@ -48,9 +55,20 @@ export function withLockedUser<T>(
   );
 }
 
-/** Active accounts and administrators never take part in email verification. */
-export function canVerifyEmail(user: User | null): user is User {
-  return user !== null && !user.isActive && user.role === "USER";
+/**
+ * True for an account that somebody has closed. Acceptances are only saved when
+ * an account opens, so this is not an unfinished registration. Opening it again
+ * could give it, its organizations and its old sessions to another person.
+ */
+export const isClosed = (user: AccountWithHistory) =>
+  !user.isActive && user.policyAcceptances.length > 0;
+
+/**
+ * Only an unfinished registration can be continued, or taken over by Google.
+ * Active accounts, administrators and closed accounts never can.
+ */
+export function canVerifyEmail(user: AccountWithHistory | null): user is AccountWithHistory {
+  return user !== null && !user.isActive && user.role === "USER" && !isClosed(user);
 }
 
 /** Bound to the account and its password, so a new password voids old codes. */

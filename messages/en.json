@@ -310,6 +310,7 @@
     "PASSWORDS_DO_NOT_MATCH": "Passwords do not match",
     "USER_EXISTS": "User already exists",
     "INVALID_CREDENTIALS": "Invalid email or password",
+    "ACCOUNT_INACTIVE": "This account is not active. You cannot sign in with it.",
     "SERVER_ERROR": "A server error occurred",
     "INVALID_REQUEST": "Invalid request.",
     "NAME_TOO_SHORT": "Name must contain at least 4 characters",
@@ -317,6 +318,15 @@
     "PASSWORD_TOO_SHORT": "Password must contain at least 8 characters",
     "PASSWORD_TOO_LONG": "Password is too long. Please choose a shorter one",
     "AGE_CONFIRMATION_REQUIRED": "Please confirm that you are at least 18 years old.",
+    "GOOGLE_SESSION_EXPIRED": "Your Google sign-in has expired. Please sign in with Google again.",
+    "GOOGLE_SIGN_IN_AGAIN": "This account has changed. Please sign in with Google again.",
+    "POLICY_CHANGED": "The statement has changed. Please reload the page.",
+    "googleConfirm": {
+      "title": "One last step",
+      "description": "You are signing in with Google as",
+      "submit": "Create account",
+      "cancel": "Cancel"
+    },
     "existing_otp": "Verification code was already sent to your email",
     "new_otp": "New verification code sent to your email",
     "verifyTitle": "Verify email",

@@ -12,6 +12,7 @@ import {
 import { sendVerificationEmail } from "@/lib/email";
 import {
   canVerifyEmail,
+  OPENED_BEFORE,
   requestCode,
   withLockedUser,
 } from "@/lib/email-verification";
@@ -39,7 +40,10 @@ function findProblem({ email, password, name }: Details) {
  * account changed while the password was being hashed.
  */
 async function saveRegistration({ email, password, name }: Details) {
-  const before = await prisma.user.findUnique({ where: { email } });
+  const before = await prisma.user.findUnique({
+    where: { email },
+    include: OPENED_BEFORE,
+  });
   if (before && !canVerifyEmail(before)) return { status: "exists" } as const;
 
   const samePassword =

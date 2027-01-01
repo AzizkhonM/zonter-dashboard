@@ -8,6 +8,7 @@ import { setSessionCookie } from "@/lib/session-cookie";
 import { sendVerificationEmail } from "@/lib/email";
 import {
   canVerifyEmail,
+  isClosed,
   requestCode,
   withLockedUser,
 } from "@/lib/email-verification";
@@ -42,12 +43,17 @@ export const POST = withSafeErrors("LOGIN_ERROR", async (req: Request) => {
 
   // isActive tekshiruvi valid dan keyin — avval parolni tekshir
   if (!user.isActive) {
-    const result = await withLockedUser({ id: user.id }, async (tx, account) =>
-      canVerifyEmail(account) && account.password === user.password
+    const result = await withLockedUser({ id: user.id }, async (tx, account) => {
+      if (account && isClosed(account)) return { status: "closed" } as const;
+      return canVerifyEmail(account) && account.password === user.password
         ? requestCode(tx, account)
-        : null
-    );
+        : null;
+    });
 
+    if (result?.status === "closed") {
+      // Without a code to enter, the code page would be a dead end.
+      return NextResponse.json({ error: "ACCOUNT_INACTIVE" }, { status: 403 });
+    }
     if (result?.status === "limited") {
       return NextResponse.json({ error: result.error }, { status: 429 });
     }

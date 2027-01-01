@@ -2,9 +2,14 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
-import { findGoogleAccount } from "@/lib/google-sign-in";
+import { checkGoogleSignIn } from "@/lib/google-sign-in";
 import { signToken } from "@/lib/jwt";
-import { setSessionCookie } from "@/lib/session-cookie";
+import { rememberGoogleSignIn } from "@/lib/pending-google";
+import {
+  clearPendingGoogleCookie,
+  clearSessionCookie,
+  setSessionCookie,
+} from "@/lib/session-cookie";
 import { cookies } from "next/headers";
 import { logError } from "@/lib/safe-log";
 
@@ -60,15 +65,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
   callbacks: {
     async signIn(answer) {
-      const dbUser = await findGoogleAccount(answer);
-      if (!dbUser) return false;
+      const result = await checkGoogleSignIn(answer);
+      if (!result) return false;
+      const store = await cookies();
 
+      // Nothing is saved until this person has confirmed their age.
+      if (!result.account) {
+        // Whoever was signed in here before must not stay signed in meanwhile.
+        clearSessionCookie(store);
+        await rememberGoogleSignIn(store, result.identity);
+        return withLanguage("/register/google");
+      }
+
+      const dbUser = result.account;
       const token = await signToken({
         userId: dbUser.id,
         role: dbUser.role,
       });
 
-      setSessionCookie(await cookies(), token);
+      setSessionCookie(store, token);
+      clearPendingGoogleCookie(store);
 
       return withLanguage(
         dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard"

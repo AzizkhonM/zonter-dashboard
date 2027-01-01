@@ -23,6 +23,7 @@ import {
   sessionCookie,
   startRegistration,
 } from "../support/helpers";
+import { confirmAge } from "../support/google";
 import { captureLogs, expectNoneOf } from "../support/logs";
 
 const captured = vi.hoisted(() => ({ config: undefined as unknown }));
@@ -174,7 +175,8 @@ const flows: [string, () => Promise<void>][] = [
         account: { provider: "google", providerAccountId: "google-1", type: "oidc" },
         profile: { email_verified: true },
       } as SignInParams);
-      expect(destination).toBe("/dashboard");
+      expect(destination).toBe("/register/google");
+      expect((await confirmAge()).status).toBe(200);
       const user = await prisma.user.findUniqueOrThrow({ where: { email } });
       expect(await verifyToken(cookieJar.get("token")!.value)).toEqual({
         userId: user.id,

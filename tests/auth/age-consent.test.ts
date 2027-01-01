@@ -176,7 +176,7 @@ describe("verification after a registration", () => {
     for (const response of rest) await expectAnswer(response, 401, "REGISTRATION_SESSION_EXPIRED");
   });
 
-  it("keeps an earlier acceptance of the same account", async () => {
+  it("does not reopen an account that has an earlier acceptance", async () => {
     await start();
     const earlier = await prisma.policyAcceptance.create({
       data: {
@@ -187,7 +187,14 @@ describe("verification after a registration", () => {
         acceptedAt: new Date("2026-01-01T00:00:00Z"),
       },
     });
-    await expectVerified(await verify(post({ email, code: lastEmailedCode() })), "RU");
+    const before = [await user(), await codes()];
+    await expectAnswer(
+      await verify(post({ email, code: lastEmailedCode() })),
+      401,
+      "REGISTRATION_SESSION_EXPIRED"
+    );
+    expect([await user(), await codes()]).toEqual(before);
+    expect(before[0]).toMatchObject({ isActive: false });
     expect(await acceptances()).toEqual([earlier]);
   });
 });

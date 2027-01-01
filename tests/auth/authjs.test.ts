@@ -4,6 +4,8 @@ import { GET, POST } from "@/app/api/auth/[...nextauth]/route";
 import { verifyToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
 import { cookieJar, fetchDouble } from "../support/doubles";
+import { confirmAge } from "../support/google";
+import { createUser } from "../support/helpers";
 import { captureLogs, expectNoneOf } from "../support/logs";
 
 // Runs the real Auth.js with our real configuration. Google is replaced by the
@@ -193,11 +195,17 @@ describe.each(["production", "development"])("Auth.js cookies in %s", (environme
 });
 
 describe("returning from Google", () => {
-  it("creates the user, our session cookie and a redirect", async () => {
+  it("asks for the age, then creates the user and our session cookie", async () => {
     await startSignIn();
     const response = await returnFromGoogle();
 
-    expect(response.headers.get("location")).toBe(`${origin}/dashboard`);
+    expect(response.headers.get("location")).toBe(`${origin}/register/google`);
+    expect(await prisma.user.count()).toBe(0);
+    expect(cookieJar.get("token")?.value).toBeFalsy();
+    // Auth.js does not sign anybody in by itself either.
+    expect([...browserCookies.keys()].join()).not.toContain("session-token");
+
+    expect((await confirmAge()).status).toBe(200);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     expect(user).toMatchObject({ isActive: true, authProvider: "GOOGLE" });
     expect(await verifyToken(cookieJar.get("token")!.value)).toMatchObject({
@@ -221,6 +229,7 @@ describe("returning from Google", () => {
     ["https://evil.test/ru/login", "/dashboard"],
     [`${origin}@evil.test/ru/login`, "/dashboard"],
   ])("keeps the language of %s", async (from, destination) => {
+    await createUser({ email });
     await startSignIn(from);
     const response = await returnFromGoogle();
     expect(response.headers.get("location")).toBe(origin + destination);
@@ -246,6 +255,7 @@ describe("returning from Google", () => {
   it("cannot be repeated with the same browser cookies", async () => {
     await startSignIn();
     await returnFromGoogle();
+    await confirmAge();
     cookieJar.values.clear();
     await prisma.user.deleteMany();
     await expectNobodySignedIn(await returnFromGoogle());

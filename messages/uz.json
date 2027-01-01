@@ -310,6 +310,7 @@
     "PASSWORDS_DO_NOT_MATCH": "Parollar mos kelmadi",
     "USER_EXISTS": "Foydalanuvchi allaqachon mavjud",
     "INVALID_CREDENTIALS": "Email yoki parol noto‘g‘ri",
+    "ACCOUNT_INACTIVE": "Bu hisob faol emas. Unga kirib bo‘lmaydi.",
     "SERVER_ERROR": "Server xatosi yuz berdi",
     "INVALID_REQUEST": "Noto‘g‘ri so‘rov.",
     "NAME_TOO_SHORT": "Ism 4 va undan koʻp belgidan iborat boʻlishi lozim",
@@ -317,6 +318,15 @@
     "PASSWORD_TOO_SHORT": "Parol 8 va undan koʻp belgidan iborat boʻlishi lozim",
     "PASSWORD_TOO_LONG": "Parol juda uzun. Qisqaroq parol tanlang",
     "AGE_CONFIRMATION_REQUIRED": "Iltimos, 18 yoshga to‘lganingizni tasdiqlang.",
+    "GOOGLE_SESSION_EXPIRED": "Google orqali kirish muddati tugadi. Iltimos, Google orqali qaytadan kiring.",
+    "GOOGLE_SIGN_IN_AGAIN": "Bu hisob oʻzgargan. Iltimos, Google orqali qaytadan kiring.",
+    "POLICY_CHANGED": "Tasdiqlash matni oʻzgargan. Iltimos, sahifani yangilang.",
+    "googleConfirm": {
+      "title": "Oxirgi qadam",
+      "description": "Siz Google orqali quyidagi hisob bilan kirmoqdasiz:",
+      "submit": "Hisob yaratish",
+      "cancel": "Bekor qilish"
+    },
     "existing_otp": "Tasdiqlash kodi emailingizga allaqachon yuborilgan",
     "new_otp": "Yangi tasdiqlash kodi emailingizga yuborildi",
     "verifyTitle": "Emailni tasdiqlash",

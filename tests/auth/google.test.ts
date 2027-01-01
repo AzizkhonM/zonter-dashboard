@@ -24,6 +24,7 @@ import {
   sessionCookie,
   startRegistration,
 } from "../support/helpers";
+import { confirmAge } from "../support/google";
 
 // Only our own callbacks are tested. Auth.js's exchange with Google is not.
 const captured = vi.hoisted(() => ({ config: undefined as unknown }));
@@ -50,6 +51,16 @@ function googleSignIn(profile: object = {}, user: object = {}, provider = "googl
   } as SignInParams);
 }
 
+const CONFIRM = "/register/google";
+
+/** Signs in with Google and, if asked, confirms the age. Returns the destination. */
+async function completeSignIn(...answer: Parameters<typeof googleSignIn>) {
+  const destination = await googleSignIn(...answer);
+  if (destination !== CONFIRM) return destination;
+  expect((await confirmAge()).status).toBe(200);
+  return "/dashboard";
+}
+
 const everything = async () => ({
   users: await prisma.user.findMany({ orderBy: { id: "asc" } }),
   codes: await prisma.emailVerification.findMany({ orderBy: { id: "asc" } }),
@@ -74,7 +85,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("Google sign-in", () => {
   it("creates an active account for a new email", async () => {
-    expect(await googleSignIn()).toBe("/dashboard");
+    expect(await completeSignIn()).toBe("/dashboard");
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     expect(user).toMatchObject({
       name: "Google Name",
@@ -93,8 +104,8 @@ describe("Google sign-in", () => {
   });
 
   it("reuses the account on the next sign-in", async () => {
-    await googleSignIn();
-    await googleSignIn();
+    await completeSignIn();
+    expect(await googleSignIn()).toBe("/dashboard");
     expect(await prisma.user.count()).toBe(1);
   });
 
@@ -138,14 +149,14 @@ describe("Google sign-in", () => {
   });
 
   it("does not use Telegram", async () => {
-    expect(await googleSignIn()).toBe("/dashboard");
+    expect(await completeSignIn()).toBe("/dashboard");
     expect(cookieJar.get("token")).toBeDefined();
     await runAfterResponse();
     expect(fetchDouble).not.toHaveBeenCalled();
   });
 
   it("does not allow password login to an account created by Google", async () => {
-    await googleSignIn();
+    await completeSignIn();
     for (const password of ["", PASSWORD]) {
       expect((await login(post({ email, password }))).status).toBe(401);
     }
@@ -189,7 +200,7 @@ describe("Google sign-in", () => {
   it.each([undefined, null, "", "  ", 5, "a\0b"])(
     "creates the account without the unusable name %j",
     async (name) => {
-      expect(await googleSignIn({}, { name })).toBe("/dashboard");
+      expect(await completeSignIn({}, { name })).toBe("/dashboard");
       expect((await prisma.user.findFirstOrThrow()).name).toBe("");
     }
   );
@@ -201,6 +212,8 @@ describe("Google sign-in", () => {
   ])("with NODE_ENV %s the cookie has Secure: %s", async (environment, secure) => {
     vi.stubEnv("NODE_ENV", environment);
     await googleSignIn();
+    expect(cookieJar.values.get("pending_google")!.options!.secure).toBe(secure);
+    await confirmAge();
     expect(cookieJar.values.get("token")!.options!.secure).toBe(secure);
   });
 });
@@ -218,8 +231,8 @@ describe("Google sign-in to an account somebody else may have registered", () =>
       users: [{ isActive: true, authProvider: "GOOGLE", role: "USER", password: "", name: "Google Name" }],
       codes: [],
     });
-    // The attacker confirmed an age, but not for this person.
-    expect(await prisma.policyAcceptance.count()).toBe(0);
+    // The attacker confirmed an age in English, but not for this person.
+    expect(await prisma.policyAcceptance.findMany()).toMatchObject([{ locale: "RU", version: "1" }]);
     for (const password of [attackerPassword, ""]) {
       const response = await login(post({ email, password }));
       expect(response.status).toBe(401);
@@ -232,7 +245,7 @@ describe("Google sign-in to an account somebody else may have registered", () =>
     const code = lastEmailedCode();
     const { id } = await prisma.user.findFirstOrThrow();
 
-    expect(await googleSignIn()).toBe("/dashboard");
+    expect(await completeSignIn()).toBe("/dashboard");
     expect(await sessionUser()).toEqual({ userId: id, role: "USER" });
     await expectOnlyGoogleWorks();
 
@@ -254,13 +267,13 @@ describe("Google sign-in to an account somebody else may have registered", () =>
     await createUser({ email: "other@zonter.test", isActive: false });
     await createCode(email, "123456");
     const other = await createCode("other@zonter.test", "123456");
-    await googleSignIn();
+    await completeSignIn();
     expect(await prisma.emailVerification.findMany()).toEqual([other]);
   });
 
   it("keeps the name when Google sends no usable one", async () => {
     await createUser({ isActive: false });
-    await googleSignIn({}, { name: " " });
+    await completeSignIn({}, { name: " " });
     expect(await prisma.user.findFirstOrThrow()).toMatchObject({
       isActive: true,
       name: "Test Player",
@@ -273,8 +286,10 @@ describe("Google sign-in to an account somebody else may have registered", () =>
       await prisma.emailVerification.deleteMany();
       await prisma.user.deleteMany();
       await createUser({ isActive: false });
-      const [destination] = await Promise.all([googleSignIn(), attack()]);
-      expect(destination).toBe("/dashboard");
+      await prisma.policyAcceptance.deleteMany();
+      expect(await googleSignIn()).toBe(CONFIRM);
+      const [confirmed] = await Promise.all([confirmAge(), attack()]);
+      expect(confirmed.status).toBe(200);
       await expectOnlyGoogleWorks();
     }
   });
@@ -285,11 +300,12 @@ describe("Google sign-in to an account somebody else may have registered", () =>
       await prisma.user.deleteMany();
       await startRegistration(await createUser({ isActive: false }));
       await createCode(email, "123456");
-      const [destination, verified] = await Promise.all([
-        googleSignIn(),
+      await prisma.policyAcceptance.deleteMany();
+      expect(await googleSignIn()).toBe(CONFIRM);
+      const [confirmed, verified] = await Promise.all([
+        confirmAge(),
         verify(post({ email, code: "123456" })),
       ]);
-      expect(destination).toBe("/dashboard");
       // Whoever came first decided which kind of account it is.
       const byCode = verified.status === 200;
       expect(byCode || verified.status === 401).toBe(true);
@@ -299,25 +315,28 @@ describe("Google sign-in to an account somebody else may have registered", () =>
         { isActive: true, authProvider: byCode ? "LOCAL" : "GOOGLE" },
       ]);
       expect(users[0].password === "").toBe(!byCode);
+      expect(confirmed.status).toBe(byCode ? 409 : 200);
+      expect(await prisma.policyAcceptance.findMany()).toMatchObject([
+        { userId: users[0].id, locale: byCode ? "EN" : "RU" },
+      ]);
+      expect(await googleSignIn()).toBe("/dashboard");
     }
   });
 });
 
 describe("first Google sign-ins at the same time", () => {
-  /** Holds a new, unsaved account until `signIn` waits for it. */
-  async function whileCreating(
-    data: Partial<Prisma.UserCreateInput>,
-    signIn: () => ReturnType<typeof googleSignIn>
-  ) {
+  /** Holds a new, unsaved account until the confirmation waits for it. */
+  async function confirmWhileCreating(data: Partial<Prisma.UserCreateInput>) {
+    expect(await googleSignIn()).toBe(CONFIRM);
     const { pending } = await prisma.$transaction(async (tx) => {
       await tx.user.create({ data: { email, name: "First", password: "", ...data } });
-      const pending = signIn();
+      const pending = confirmAge();
       for (let i = 0; ; i++) {
         const [{ waiting }] = await prisma.$queryRaw<[{ waiting: number }]>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`;
         if (waiting === 1) return { pending };
-        if (i === 200) throw new Error("The sign-in did not wait.");
+        if (i === 200) throw new Error("The confirmation did not wait.");
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
     }, { timeout: 10_000 });
@@ -325,11 +344,10 @@ describe("first Google sign-ins at the same time", () => {
   }
 
   it("uses the account that another sign-in has just created", async () => {
-    const destination = await whileCreating(
-      { isActive: true, authProvider: "GOOGLE" },
-      googleSignIn
-    );
-    expect(destination).toBe("/dashboard");
+    const late = await confirmWhileCreating({ isActive: true, authProvider: "GOOGLE" });
+    // It is active now, so only Google's own answer opens it.
+    expect(late.status).toBe(409);
+    expect(await googleSignIn()).toBe("/dashboard");
     const [user, ...others] = await prisma.user.findMany();
     expect(others).toEqual([]);
     expect(user).toMatchObject({ name: "First", role: "USER", isActive: true });
@@ -337,18 +355,24 @@ describe("first Google sign-ins at the same time", () => {
   });
 
   it("cleans an account that somebody has just registered", async () => {
-    await whileCreating({ password: "attacker-hash", isActive: false }, googleSignIn);
+    const confirmed = await confirmWhileCreating({ password: "attacker-hash", isActive: false });
+    expect(confirmed.status).toBe(200);
     expect(await prisma.user.findMany()).toMatchObject([
       { isActive: true, authProvider: "GOOGLE", password: "", name: "Google Name" },
     ]);
   });
 
-  it("all succeed with one account", async () => {
+  it("create one account with one acceptance", async () => {
     for (let round = 0; round < 5; round++) {
+      await prisma.policyAcceptance.deleteMany();
       await prisma.user.deleteMany();
-      const results = await Promise.all(Array.from({ length: 10 }, () => googleSignIn()));
-      expect(results).toEqual(Array(10).fill("/dashboard"));
+      const destinations = await Promise.all(Array.from({ length: 10 }, () => googleSignIn()));
+      expect(destinations).toEqual(Array(10).fill(CONFIRM));
+      const results = await Promise.all(Array.from({ length: 10 }, () => confirmAge()));
+      expect(results.map(({ status }) => status).sort()).toEqual([200, ...Array(9).fill(409)]);
       expect(await prisma.user.count()).toBe(1);
+      expect(await prisma.policyAcceptance.count()).toBe(1);
+      expect(await googleSignIn()).toBe("/dashboard");
     }
   });
 });
@@ -374,6 +398,8 @@ describe("the language after Google sign-in", () => {
     ["", ""],
   ])("from %j has the prefix %j", async (address, prefix) => {
     remember(address);
+    expect(await googleSignIn()).toBe(`${prefix}${CONFIRM}`);
+    await createUser();
     expect(await googleSignIn()).toBe(`${prefix}/dashboard`);
     await createUser({ email: adminEmail, role: "SUPER_ADMIN" });
     expect(await googleSignIn({}, { email: adminEmail })).toBe(`${prefix}/admin`);
@@ -382,7 +408,7 @@ describe("the language after Google sign-in", () => {
   it("is read from the secure cookie over HTTPS", async () => {
     remember(`${origin}/ru/login`, "__Secure-authjs.callback-url");
     remember(`${origin}/en/login`);
-    expect(await googleSignIn()).toBe("/ru/dashboard");
+    expect(await googleSignIn()).toBe(`/ru${CONFIRM}`);
   });
 });
 

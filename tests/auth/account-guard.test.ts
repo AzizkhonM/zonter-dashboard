@@ -57,6 +57,7 @@ const pages: [string, Role][] = [
 const PUBLIC = [
   "auth/[...nextauth]",
   "auth/end-revoked-session",
+  "auth/google-confirmation", // A signed cookie from Google sign-in
   "auth/login",
   "auth/logout",
   "auth/otp-expiry",
