@@ -20,6 +20,7 @@ import {
   readTextFields,
   rememberRegistration,
 } from "@/lib/pending-registration";
+import { readAgeConsent } from "@/lib/policy-acceptance";
 import { prisma } from "@/lib/prisma";
 import { logError } from "@/lib/safe-log";
 
@@ -86,19 +87,27 @@ async function saveRegistration({ email, password, name }: Details) {
 
 export async function POST(req: Request) {
   try {
-    const body = await readTextFields(
-      req,
-      ["email", "password", "name"],
-      ["locale"]
-    );
+    const body = await readTextFields(req, [
+      "email",
+      "password",
+      "name",
+      "locale",
+    ]);
     if (body instanceof Response) return body;
     const { email, password, name, locale } = body;
-    if (locale !== undefined && !hasLocale(routing.locales, locale)) {
+    if (!hasLocale(routing.locales, locale)) {
       return invalidRequest();
     }
     const problem = findProblem(body);
     if (problem) {
       return NextResponse.json({ error: problem }, { status: 400 });
+    }
+    const ageConsent = readAgeConsent(body.ageConfirmed, locale);
+    if (!ageConsent) {
+      return NextResponse.json(
+        { error: "AGE_CONFIRMATION_REQUIRED" },
+        { status: 400 }
+      );
     }
 
     let result = null;
@@ -134,7 +143,8 @@ export async function POST(req: Request) {
             message: "Verification code already sent",
           }
     );
-    await rememberRegistration(res, result.account);
+    // It becomes an acceptance only once the email is verified.
+    await rememberRegistration(res, result.account, ageConsent);
     return res;
   } catch (err) {
     logError("REGISTER_ERROR", err);

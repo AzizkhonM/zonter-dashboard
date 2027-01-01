@@ -209,7 +209,7 @@ describe("Google sign-in to an account somebody else may have registered", () =>
   const attackerPassword = "attacker-password";
   const attack = () =>
     register(
-      post({ email, password: attackerPassword, name: "Attacker", locale: "en" })
+      post({ email, password: attackerPassword, name: "Attacker", locale: "en", ageConfirmed: true })
     );
 
   /** Only Google can open the account, and nothing from before still works. */
@@ -218,6 +218,8 @@ describe("Google sign-in to an account somebody else may have registered", () =>
       users: [{ isActive: true, authProvider: "GOOGLE", role: "USER", password: "", name: "Google Name" }],
       codes: [],
     });
+    // The attacker confirmed an age, but not for this person.
+    expect(await prisma.policyAcceptance.count()).toBe(0);
     for (const password of [attackerPassword, ""]) {
       const response = await login(post({ email, password }));
       expect(response.status).toBe(401);

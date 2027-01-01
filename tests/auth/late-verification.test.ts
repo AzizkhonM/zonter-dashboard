@@ -13,7 +13,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {} }),
   usePathname: () => "/register/verify",
 }));
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("next-intl", async (original) => ({
+  ...(await original<object>()),
+  useLocale: () => "en",
+  useTranslations: () => (key: string) => key,
+}));
 
 import OtpVerify from "@/components/auth/OtpVerify";
 import { savePendingRegistration } from "@/lib/pending-storage";

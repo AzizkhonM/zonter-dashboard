@@ -3,6 +3,7 @@ import type { User } from "@prisma/client";
 import { jwtVerify, SignJWT } from "jose";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { restoreAgeConsent, type AgeConsent } from "@/lib/policy-acceptance";
 import {
   PENDING_REGISTRATION_COOKIE,
   setPendingRegistrationCookie,
@@ -42,11 +43,19 @@ export function sameDigest(a: string, b: string) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/**
+ * Only a registration passes the age consent. A login with the right password
+ * continues a registration too, but nobody has confirmed their age there.
+ */
 export async function rememberRegistration(
   response: NextResponse,
-  account: Account
+  account: Account,
+  ageConsent?: AgeConsent
 ) {
-  const token = await new SignJWT({ registration: fingerprint(account) })
+  const token = await new SignJWT({
+    registration: fingerprint(account),
+    ...(ageConsent && { ageConsent }),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(account.id)
     .setAudience(AUDIENCE)
@@ -68,7 +77,7 @@ export async function readRegistration() {
       audience: AUDIENCE,
       requiredClaims: ["exp", "sub", "registration"],
     });
-    const { sub: userId, registration } = payload;
+    const { sub: userId, registration, ageConsent } = payload;
     if (typeof userId !== "string" || typeof registration !== "string") {
       return null;
     }
@@ -78,6 +87,8 @@ export async function readRegistration() {
       /** False once somebody has registered again with another password. */
       isFor: (account: Account) =>
         account.id === userId && sameDigest(registration, fingerprint(account)),
+      /** Given together with this password, or null. Check isFor() first. */
+      ageConsent: restoreAgeConsent(ageConsent),
     };
   } catch {
     return null;
@@ -137,7 +148,8 @@ async function readBody(req: Request) {
 /**
  * Reads text fields from a JSON body. Returns the response to send instead if
  * the request is too large, is not JSON or a field is not text. It does not check what the
- * text says, except for a NUL that the database would refuse.
+ * text says, except for a NUL that the database would refuse. `ageConfirmed` is
+ * returned as it was sent, so it can be anything.
  */
 export async function readTextFields<
   Required extends string,
@@ -167,6 +179,7 @@ export async function readTextFields<
       ["string", "undefined"].includes(typeof body?.[field])
     );
   return valid
-    ? (body as Record<Required, string> & Partial<Record<Optional, string>>)
+    ? (body as Record<Required, string> &
+        Partial<Record<Optional, string>> & { ageConfirmed?: unknown })
     : invalidRequest();
 }

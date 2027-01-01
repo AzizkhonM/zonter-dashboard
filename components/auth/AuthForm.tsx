@@ -14,6 +14,7 @@ import { savePendingRegistration } from "@/lib/pending-storage";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { signIn } from "next-auth/react";
+import AgeConfirmation from "@/components/auth/AgeConfirmation";
 
 type AuthType = "login" | "register";
 type ApiResponse = {
@@ -36,9 +37,8 @@ export default function AuthForm({ type }: { type: AuthType }) {
   const isLogin = type === "login";
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const localeSet = new Set(["uz", "en", "ru"]);
   const segment = pathname.split("/")[1];
-  const locale = localeSet.has(segment) ? segment : "uz";
+  const locale = segment === "en" || segment === "ru" ? segment : "uz";
 
   const t = useTranslations("Auth");
 
@@ -46,6 +46,7 @@ export default function AuthForm({ type }: { type: AuthType }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   // The code page sends people back here when their registration has expired.
@@ -122,6 +123,7 @@ export default function AuthForm({ type }: { type: AuthType }) {
         emailAccepted &&
         !passwordProblem &&
         password === confirmPassword &&
+        ageConfirmed &&
         !hasActiveErrors
       );
     }
@@ -144,7 +146,7 @@ export default function AuthForm({ type }: { type: AuthType }) {
       const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
       const body = isLogin
         ? { email, password, locale }
-        : { name, email, password, locale };
+        : { name, email, password, locale, ageConfirmed };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -168,8 +170,8 @@ export default function AuthForm({ type }: { type: AuthType }) {
 
           // ✅ /register/verify ga o'tish (query param yo'q)
           if (pathname.includes("/login")) {
-            // Login uchun - query param saqlanadi (eski yechim)
-            router.push(`${pathname}?step=verify`);
+            // The code page is the same for both, and login has sent a code.
+            router.push(pathname.replace(/\/login$/, "/register/verify"));
           } else {
             // Register uchun - alohida path
             router.push(`${pathname}/verify`);
@@ -321,6 +323,14 @@ export default function AuthForm({ type }: { type: AuthType }) {
               <p className="field-error">{errors.confirmPassword}</p>
             )}
           </div>
+        )}
+
+        {!isLogin && (
+          <AgeConfirmation
+            locale={locale}
+            checked={ageConfirmed}
+            onChange={setAgeConfirmed}
+          />
         )}
 
         {error && <p className="error-msg">{t(error)}</p>}

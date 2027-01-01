@@ -4,6 +4,7 @@ import { SignJWT } from "jose";
 import { NextResponse } from "next/server";
 import { hashCode } from "@/lib/email-verification";
 import { rememberRegistration } from "@/lib/pending-registration";
+import { AGE_POLICY, type AgeConsent } from "@/lib/policy-acceptance";
 import { prisma } from "@/lib/prisma";
 import type { JwtPayload } from "@/lib/jwt";
 import { PENDING_REGISTRATION_COOKIE } from "@/lib/session-cookie";
@@ -80,10 +81,13 @@ export function keepRegistration<T extends Response>(response: T) {
   return response;
 }
 
-/** Makes this the browser in which the user registered. */
-export async function startRegistration(user: Pick<User, "id" | "password">) {
+/** Makes this the browser in which the user registered and confirmed their age. */
+export async function startRegistration(
+  user: Pick<User, "id" | "password">,
+  ageConsent: AgeConsent | null = { version: AGE_POLICY.version, locale: "en" }
+) {
   const response = NextResponse.json({});
-  await rememberRegistration(response, user);
+  await rememberRegistration(response, user, ageConsent ?? undefined);
   keepRegistration(response);
 }
 

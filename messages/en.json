@@ -316,6 +316,7 @@
     "INVALID_EMAIL": "Invalid email format",
     "PASSWORD_TOO_SHORT": "Password must contain at least 8 characters",
     "PASSWORD_TOO_LONG": "Password is too long. Please choose a shorter one",
+    "AGE_CONFIRMATION_REQUIRED": "Please confirm that you are at least 18 years old.",
     "existing_otp": "Verification code was already sent to your email",
     "new_otp": "New verification code sent to your email",
     "verifyTitle": "Verify email",

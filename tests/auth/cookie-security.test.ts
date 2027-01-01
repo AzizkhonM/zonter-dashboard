@@ -13,6 +13,7 @@ import { POST as verify } from "@/app/api/auth/verify/route";
 import { checkAccount } from "@/lib/account-access";
 import { signToken, verifyToken } from "@/lib/jwt";
 import { deriveKey, rememberRegistration } from "@/lib/pending-registration";
+import { AGE_POLICY, type AgeConsent } from "@/lib/policy-acceptance";
 import middleware from "@/middleware";
 import { cookieJar } from "../support/doubles";
 import {
@@ -96,7 +97,7 @@ describe.each(environments)("with NODE_ENV %j", (environment, secure) => {
 
 describe("the registration cookie", () => {
   const PENDING = "pending_registration";
-  const body = { email, password: PASSWORD, name: "New Player", locale: "en" };
+  const body = { email, password: PASSWORD, name: "New Player", locale: "en", ageConfirmed: true };
 
   it.each(environments)("with NODE_ENV %j has exact settings", async (environment, secure) => {
     vi.stubEnv("NODE_ENV", environment);
@@ -117,9 +118,11 @@ describe("the registration cookie", () => {
     expect(cookiesNamed(verified, PENDING)).toEqual([]);
   });
 
-  async function pendingToken(user: { id: string; password: string }) {
+  const ageConsent: AgeConsent = { version: AGE_POLICY.version, locale: "en" };
+
+  async function pendingToken(user: { id: string; password: string }, consent?: AgeConsent) {
     const response = NextResponse.json({});
-    await rememberRegistration(response, user);
+    await rememberRegistration(response, user, consent);
     return response.cookies.get(PENDING)!.value;
   }
 
@@ -152,11 +155,19 @@ describe("the registration cookie", () => {
     });
   });
 
+  it("contains the age consent only if a registration passes it", async () => {
+    const user = await createUser({ isActive: false });
+    const payload = JSON.parse(
+      Buffer.from((await pendingToken(user, ageConsent)).split(".")[1], "base64url").toString()
+    );
+    expect(payload).toMatchObject({ sub: user.id, ageConsent });
+  });
+
   it("is refused unless we signed it for this account and it is still valid", async () => {
     const user = await createUser({ isActive: false });
     const other = await createUser({ email: "other@zonter.test", isActive: false });
     await createCode(email, code);
-    const good = await pendingToken(user);
+    const good = await pendingToken(user, ageConsent);
     const [header, payload, signature] = good.split(".");
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
     const sign = (change: object, key: Uint8Array, alg = "HS256") =>
@@ -179,8 +190,8 @@ describe("the registration cookie", () => {
       expired: await sign({ exp: past }, rightKey),
       "no expiry": await sign({ exp: undefined }, rightKey),
       "another audience": await sign({ aud: "session" }, rightKey),
-      "another account": await pendingToken(other),
-      "an old password": await pendingToken({ ...user, password: "old" }),
+      "another account": await pendingToken(other, ageConsent),
+      "an old password": await pendingToken({ ...user, password: "old" }, ageConsent),
       nonsense: "not-a-token",
     };
     for (const [name, token] of Object.entries(refused)) {

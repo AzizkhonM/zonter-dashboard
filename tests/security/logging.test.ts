@@ -154,7 +154,7 @@ describe("/api/auth/me", () => {
 it("logs no secrets while registering, verifying and logging in", async () => {
   const logs = captureLogs();
   const registered = keepRegistration(
-    await register(post({ email, password: PASSWORD, name: "Private Name", locale: "en" }))
+    await register(post({ email, password: PASSWORD, name: "Private Name", locale: "en", ageConfirmed: true }))
   );
   const code = lastEmailedCode();
   await verify(post({ email, code: "000000" }));
@@ -234,7 +234,7 @@ describe("failures", () => {
   it("does not log mail server details", async () => {
     sendMail.mockRejectedValue(hostileError());
     const logs = captureLogs();
-    await logs.run(() => register(post({ email, password: PASSWORD, name: "Anna" })));
+    await logs.run(() => register(post({ email, password: PASSWORD, name: "Anna", locale: "en", ageConfirmed: true })));
     await startRegistration(await prisma.user.findUniqueOrThrow({ where: { email } }));
     await passTime();
     await logs.run(() => resend(post({ email })));

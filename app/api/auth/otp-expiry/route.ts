@@ -24,13 +24,17 @@ export async function POST(req: Request) {
         canVerifyEmail(account) &&
         account.email === email &&
         registration.isFor(account)
-          ? { record: await findNewestCode(tx, account.email) }
+          ? {
+              record: await findNewestCode(tx, account.email),
+              // The page then shows the checkbox before the code expires.
+              ageConfirmationRequired: !registration.ageConsent,
+            }
           : null
       ));
 
     if (!result) return registrationExpired();
 
-    const { record } = result;
+    const { record, ageConfirmationRequired } = result;
     if (!record) {
       return NextResponse.json(
         { error: "NO_VERIFICATION_FOUND" },
@@ -41,6 +45,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       expiresAt: record.expiresAt,
       blockedUntil: record.blockedUntil, // ← SHU KERAK!
+      ageConfirmationRequired,
     });
   } catch (err) {
     logError("OTP_EXPIRY_ERROR", err);

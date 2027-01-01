@@ -161,7 +161,7 @@ describe("with MANUAL_TEST_MODE=1", () => {
     const { POST: register } = await import("@/app/api/auth/register/route");
 
     const response = await register(
-      post({ email, name, password: PASSWORD, locale: "en" })
+      post({ email, name, password: PASSWORD, locale: "en", ageConfirmed: true })
     );
 
     expect(response.status).toBe(500);

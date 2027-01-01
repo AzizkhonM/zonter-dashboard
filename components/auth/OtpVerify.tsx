@@ -2,7 +2,8 @@
 
 import { useCallback, useRef, useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import AgeConfirmation from "@/components/auth/AgeConfirmation";
 import {
   clearPendingRegistration,
   finishPendingRegistration,
@@ -19,6 +20,7 @@ type ApiResponse = {
     | "TOO_MANY_ATTEMPTS";
   expiresAt?: string | Date;
   blockedUntil?: string | Date;
+  ageConfirmationRequired?: boolean;
 };
 
 export default function OtpVerify({
@@ -39,8 +41,13 @@ export default function OtpVerify({
   const [canResend, setCanResend] = useState(false);
   const [blockedTimeLeft, setBlockedTimeLeft] = useState<number | null>(null);
   const [timerVersion, setTimerVersion] = useState(0);
+  // Only if this registration has no consent yet, for example after a login.
+  const [askAge, setAskAge] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   const t = useTranslations("Auth");
+  const language = useLocale();
+  const locale = language === "en" || language === "ru" ? language : "uz";
 
   const onPage = useRef(false);
   useEffect(() => {
@@ -90,6 +97,7 @@ export default function OtpVerify({
 
         if (res.ok) {
           const data = await res.json();
+          setAskAge(data.ageConfirmationRequired === true);
 
           // ✅ Blocked check
           if (data.blockedUntil) {
@@ -287,6 +295,7 @@ export default function OtpVerify({
         body: JSON.stringify({
           email,
           code: otp,
+          ...(askAge && { ageConfirmed, locale }),
         }),
       });
 
@@ -302,6 +311,14 @@ export default function OtpVerify({
       if (!res.ok) {
         if (data.error === "REGISTRATION_SESSION_EXPIRED") {
           restartRegistration(pendingId);
+          return;
+        }
+
+        // The code was not checked, so it stays in the fields.
+        if (data.error === "AGE_CONFIRMATION_REQUIRED") {
+          setAskAge(true);
+          setAgeConfirmed(false);
+          setError(data.error);
           return;
         }
 
@@ -401,6 +418,14 @@ export default function OtpVerify({
           ))}
         </div>
 
+        {askAge && (
+          <AgeConfirmation
+            locale={locale}
+            checked={ageConfirmed}
+            onChange={setAgeConfirmed}
+          />
+        )}
+
         {error && <p className="error-msg">{t(error)}</p>}
 
         <button
@@ -409,6 +434,7 @@ export default function OtpVerify({
           disabled={
             loading ||
             otp.length !== 6 ||
+            (askAge && !ageConfirmed) ||
             (blockedTimeLeft !== null && blockedTimeLeft > 0) ||
             (timeLeft !== null && timeLeft === 0) // ← OTP expire qilganida disabled
           }

@@ -39,6 +39,7 @@ vi.mock("use-intl", async (original) => ({
 }));
 vi.mock("next-intl", async (original) => ({
   ...(await original<object>()),
+  useLocale: () => page.locale,
   useTranslations: () => (key: string) => key,
 }));
 vi.mock("next-auth/react", () => ({ signIn: () => {} }));
@@ -143,6 +144,16 @@ describe.each(languages)("in language %s", (locale, prefix) => {
     await createUser({ email });
     await signIn("step=verify&redirectTo=https://evil.test&returnTo=//evil.test");
     expect(destinations()).toEqual([`${prefix}/dashboard`]);
+  });
+
+  it(`an unverified user continues at ${prefix}/register/verify`, async () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal("localStorage", { setItem: (key: string, value: string) => saved.set(key, value) });
+    await createUser({ email, isActive: false });
+    await signIn("step=verify");
+    expect(destinations()).toEqual([`${prefix}/register/verify`]);
+    expect(saved.get("pendingEmail")).toBe(email);
+    vi.unstubAllGlobals();
   });
 
   it("a wrong password does not leave the login page", async () => {

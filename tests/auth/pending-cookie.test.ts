@@ -21,7 +21,13 @@ import {
 // email, but the answer only arrives once tab B has registered another one.
 
 const [emailA, emailB] = ["a@zonter.test", "b@zonter.test"];
-const details = (email: string) => ({ email, password: PASSWORD, name: "Player" });
+const details = (email: string) => ({
+  email,
+  password: PASSWORD,
+  name: "Player",
+  locale: "en",
+  ageConfirmed: true,
+});
 const routes = { verify, "resend-otp": resend, "otp-expiry": otpExpiry };
 
 /** Applies the cookie of a response as the browser does when it arrives. */

@@ -41,7 +41,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("email verification", () => {
   it("completes registration: activates, signs in and uses up the code", async () => {
     keepRegistration(
-      await register(post({ email, password: PASSWORD, name: "Newcomer", locale: "en" }))
+      await register(post({ email, password: PASSWORD, name: "Newcomer", locale: "en", ageConfirmed: true }))
     );
     const response = await verify(post({ email, code: lastEmailedCode() }));
 
@@ -216,7 +216,7 @@ describe("a saved code", () => {
   });
 
   it("is never sent out, and neither is its key", async () => {
-    const body = { email, password: PASSWORD, name: "Newcomer", locale: "en" };
+    const body = { email, password: PASSWORD, name: "Newcomer", locale: "en", ageConfirmed: true };
     const responses: Response[] = [keepRegistration(await register(post(body)))];
     await passTime();
     responses.push(await resend(post({ email })), await otpExpiry(post({ email })));
@@ -252,6 +252,7 @@ describe("resending and reading the timer", () => {
     expect(await response.json()).toEqual({
       expiresAt: record.expiresAt.toISOString(),
       blockedUntil: record.blockedUntil!.toISOString(),
+      ageConfirmationRequired: false,
     });
   });
 });
@@ -310,7 +311,7 @@ describe("protection against misuse", () => {
   });
 
   it("logging in or registering again does not give new guesses either", async () => {
-    const body = { email, password: PASSWORD, name: "Same", locale: "en" };
+    const body = { email, password: PASSWORD, name: "Same", locale: "en", ageConfirmed: true };
     await startRegistration(await createUser({ isActive: false }));
     await createCode(email, code, { attempts: 4 });
     await passTime();
@@ -363,7 +364,7 @@ describe("protection against misuse", () => {
       expect((await resend(post({ email }))).status).toBe(200);
       await passTime(interval);
     }
-    const body = { email, password: PASSWORD, name: "Same", locale: "en" };
+    const body = { email, password: PASSWORD, name: "Same", locale: "en", ageConfirmed: true };
     for (const route of [resend, login, register]) {
       const response = await route(post(body));
       expect(response.status).toBe(429);
@@ -481,7 +482,7 @@ describe("protection against misuse", () => {
   });
 
   it("no code can activate an attacker's password in the owner's browser", async () => {
-    const owner = { email, password: PASSWORD, name: "Owner", locale: "en" };
+    const owner = { email, password: PASSWORD, name: "Owner", locale: "en", ageConfirmed: true };
     keepRegistration(await register(post(owner)));
     const ownersCode = lastEmailedCode();
     await passTime();
@@ -527,7 +528,7 @@ describe("protection against misuse", () => {
     await startRegistration(await createUser({ isActive: false }));
     await resend(post({ email, locale: "en" }));
     await register(
-      post({ email: "uz@zonter.test", password: PASSWORD, name: "Uzbek", locale: "uz" })
+      post({ email: "uz@zonter.test", password: PASSWORD, name: "Uzbek", locale: "uz", ageConfirmed: true })
     );
     const [resent, uzbek] = sendMail.mock.calls.map(([mail]) => mail.subject);
     expect(resent).toBe(uzbek);

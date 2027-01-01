@@ -24,7 +24,7 @@ import {
 
 const email = "player@zonter.test";
 const code = "123456";
-const body = { email, password: PASSWORD, name: "Owner", locale: "en" };
+const body = { email, password: PASSWORD, name: "Owner", locale: "en", ageConfirmed: true };
 
 const together = (count: number, act: (index: number) => Promise<Response>) =>
   Promise.all(Array.from({ length: count }, (_, index) => act(index)));

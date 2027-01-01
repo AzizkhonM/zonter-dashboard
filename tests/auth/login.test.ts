@@ -99,7 +99,8 @@ describe("login", () => {
     expect(lastEmailedCode()).toMatch(/^\d{6}$/);
 
     keepRegistration(response);
-    expect((await verify(post({ email, code: lastEmailedCode() }))).status).toBe(200);
+    const confirmation = { ageConfirmed: true, locale: "en" }; // Login never asks for it.
+    expect((await verify(post({ email, code: lastEmailedCode(), ...confirmation }))).status).toBe(200);
   });
 
   it("does not start verification for a form sent by another website", async () => {
@@ -128,7 +129,7 @@ describe("login", () => {
     vi.spyOn(bcrypt, "compare").mockImplementationOnce(async (password, hash) => {
       const valid = await compare(password, hash);
       newer = await register(
-        post({ email, password: "newer-password", name: "Newer", locale: "en" })
+        post({ email, password: "newer-password", name: "Newer", locale: "en", ageConfirmed: true })
       );
       // Late enough for another code, which this login must not request.
       await passTime();

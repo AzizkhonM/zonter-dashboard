@@ -20,7 +20,7 @@ import {
 } from "../support/helpers";
 
 const email = "player@zonter.test";
-const body = { email, password: PASSWORD, name: "New Player", locale: "en" };
+const body = { email, password: PASSWORD, name: "New Player", locale: "en", ageConfirmed: true };
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -283,6 +283,7 @@ describe("registration", () => {
     "INVALID_EMAIL",
     "PASSWORD_TOO_SHORT",
     "PASSWORD_TOO_LONG",
+    "AGE_CONFIRMATION_REQUIRED",
   ] as const)("explains %s in every language", (error) => {
     const texts = [uz, ru, en].map(({ Auth }) => Auth[error]);
     expect(texts.every(Boolean)).toBe(true);

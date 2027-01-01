@@ -1,4 +1,6 @@
+import { hasLocale } from "next-intl";
 import { NextResponse } from "next/server";
+import { routing } from "@/i18n/routing";
 import {
   canVerifyEmail,
   checkCode,
@@ -6,10 +8,12 @@ import {
 } from "@/lib/email-verification";
 import { signToken } from "@/lib/jwt";
 import {
+  invalidRequest,
   readRegistration,
   readTextFields,
   registrationExpired,
 } from "@/lib/pending-registration";
+import { readAgeConsent, saveAgeAcceptance } from "@/lib/policy-acceptance";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { withSafeErrors } from "@/lib/safe-log";
 
@@ -17,12 +21,22 @@ const refuse = (error: string, status = 400) =>
   NextResponse.json({ error }, { status });
 
 export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
-  const body = await readTextFields(req, ["email", "code"]);
+  const body = await readTextFields(req, ["email", "code"], ["locale"]);
   if (body instanceof Response) return body;
-  const { email, code } = body;
+  const { email, code, locale, ageConfirmed } = body;
+  if (locale !== undefined && !hasLocale(routing.locales, locale)) {
+    return invalidRequest();
+  }
 
   const registration = await readRegistration();
   if (!registration) return registrationExpired();
+
+  // The code page asks if the registration has no consent, for example after a
+  // login. An answer given there counts, whatever it is.
+  const ageConsent =
+    ageConfirmed === undefined
+      ? registration.ageConsent
+      : readAgeConsent(ageConfirmed, locale);
 
   const result = await withLockedUser(
     { id: registration.userId },
@@ -35,9 +49,14 @@ export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
         return { status: "registration_expired" } as const;
       }
 
+      // Before the code, so that it stays valid and no attempt is counted.
+      if (!ageConsent) return { status: "age_confirmation_required" } as const;
+
       const check = await checkCode(tx, account, code);
       if (check.status !== "correct") return check;
 
+      // Together with the activation: neither can be saved without the other.
+      await saveAgeAcceptance(tx, account.id, ageConsent);
       const user = await tx.user.update({
         where: { id: account.id, isActive: false },
         data: { isActive: true },
@@ -51,6 +70,8 @@ export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
   switch (result.status) {
     case "registration_expired":
       return registrationExpired();
+    case "age_confirmation_required":
+      return refuse("AGE_CONFIRMATION_REQUIRED");
     case "missing":
       return refuse("NO_VERIFICATION_FOUND");
     case "blocked":

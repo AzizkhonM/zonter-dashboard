@@ -316,6 +316,7 @@
     "INVALID_EMAIL": "Email notoʻgʻri formatda",
     "PASSWORD_TOO_SHORT": "Parol 8 va undan koʻp belgidan iborat boʻlishi lozim",
     "PASSWORD_TOO_LONG": "Parol juda uzun. Qisqaroq parol tanlang",
+    "AGE_CONFIRMATION_REQUIRED": "Iltimos, 18 yoshga to‘lganingizni tasdiqlang.",
     "existing_otp": "Tasdiqlash kodi emailingizga allaqachon yuborilgan",
     "new_otp": "Yangi tasdiqlash kodi emailingizga yuborildi",
     "verifyTitle": "Emailni tasdiqlash",

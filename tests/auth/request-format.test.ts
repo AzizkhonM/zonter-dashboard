@@ -19,6 +19,7 @@ import {
 const email = "player@zonter.test";
 const code = "123456";
 const credentials = { email, password: PASSWORD };
+const registration = { ...credentials, name: "New Player", locale: "uz", ageConfirmed: true };
 
 async function unverifiedUserWithCode() {
   await startRegistration(await createUser({ isActive: false }));
@@ -75,7 +76,7 @@ const endpoints = [
   {
     name: "register",
     route: register,
-    body: { ...credentials, name: "New Player" },
+    body: registration,
     prepare: async () => {},
     accepted: 200,
   },
@@ -204,7 +205,7 @@ describe.each([
   {
     name: "register",
     route: register,
-    body: { ...credentials, name: "New Player" },
+    body: registration,
     prepare: async () => {},
     accepted: 200,
   },
@@ -220,7 +221,6 @@ describe.each([
     ["uz", "Emailingizni tasdiqlang"],
     ["en", "Verify your email"],
     ["ru", "Подтвердите вашу почту"],
-    [undefined, "Emailingizni tasdiqlang"],
   ])("%j sends the matching email", async (locale, subject) => {
     await prepare();
     expect((await route(post({ ...body, locale }))).status).toBe(accepted);
@@ -243,9 +243,15 @@ describe.each([
   });
 });
 
+it("login without a language sends the default email", async () => {
+  await createUser({ isActive: false });
+  await login(post(credentials));
+  expect(sendMail.mock.lastCall![0]).toMatchObject({ subject: "Emailingizni tasdiqlang" });
+});
+
 it("reads characters that arrive in two parts", async () => {
   const name = "\u0416\u0430\u043d\u043d\u0430 \ud83c\udfae";
-  const all = bytes(JSON.stringify({ ...credentials, name }));
+  const all = bytes(JSON.stringify({ ...registration, name }));
   const { request } = stream(Array.from(all, (byte) => Uint8Array.of(byte)));
   expect((await register(request)).status).toBe(200);
   expect(await prisma.user.findFirst()).toMatchObject({ name });
