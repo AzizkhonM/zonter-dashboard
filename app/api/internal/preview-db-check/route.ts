@@ -36,7 +36,7 @@ const answer = (body: object, status = 200) =>
 export async function GET(req: Request) {
   if (process.env.VERCEL_ENV !== "preview") return answer({ error: "NOT_FOUND" }, 404);
 
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.PREVIEW_DB_CHECK_SECRET;
   const authorization = req.headers.get("authorization") ?? "";
   if (!secret || !sameDigest(authorization, `Bearer ${secret}`)) {
     return answer({ error: "UNAUTHORIZED" }, 401);

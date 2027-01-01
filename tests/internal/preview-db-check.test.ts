@@ -6,7 +6,8 @@ import { captureLogs, expectNoneOf } from "../support/logs";
 
 const HOST = "ep-jolly-night-b1lnmg2j-pooler.c-5.eu-central-1.aws.neon.tech";
 const hidden = { user: "hidden-user", password: "hidden-password", name: "hidden-name" };
-const secret = "test-only-cron-secret";
+const secret = "test-only-preview-secret";
+const cronSecret = "test-only-cron-secret";
 const address = (host: string, end = "?sslmode=require&channel_binding=require") =>
   `postgresql://${hidden.user}:${hidden.password}@${host}/${hidden.name}${end}`;
 
@@ -22,7 +23,8 @@ beforeEach(() => {
   }
   request.mockClear();
   vi.stubEnv("VERCEL_ENV", "preview");
-  vi.stubEnv("CRON_SECRET", secret);
+  vi.stubEnv("PREVIEW_DB_CHECK_SECRET", secret);
+  vi.stubEnv("CRON_SECRET", cronSecret);
   vi.stubEnv("DATABASE_URL", address(HOST));
 });
 afterEach(() => {
@@ -43,6 +45,7 @@ async function check(authorization: string | null = `Bearer ${secret}`) {
   expectNoneOf(text + logs.text() + JSON.stringify([...response.headers]), {
     ...hidden,
     secret,
+    cronSecret,
     host: HOST,
     domain: "neon.tech",
   });
@@ -64,7 +67,7 @@ it.each([undefined, "", "production", "development", "Preview", "preview "])(
   }
 );
 
-it.each([null, "", "Bearer", "Bearer ", secret, `bearer ${secret}`, `Bearer ${secret}x`, `Bearer ${"x".repeat(secret.length)}`])(
+it.each([null, "", "Bearer", "Bearer ", secret, `bearer ${secret}`, `Bearer ${secret}x`, `Bearer ${"x".repeat(secret.length)}`, `Bearer ${cronSecret}`])(
   "refuses the authorization %j",
   async (authorization) => {
     expect(await check(authorization)).toMatchObject({ status: 401, body: { error: "UNAUTHORIZED" } });
@@ -72,9 +75,9 @@ it.each([null, "", "Bearer", "Bearer ", secret, `bearer ${secret}`, `Bearer ${se
   }
 );
 
-it.each([undefined, ""])("refuses everybody when CRON_SECRET is %j", async (value) => {
-  vi.stubEnv("CRON_SECRET", value);
-  for (const authorization of [null, "Bearer ", "Bearer undefined"]) {
+it.each([undefined, ""])("refuses everybody when PREVIEW_DB_CHECK_SECRET is %j", async (value) => {
+  vi.stubEnv("PREVIEW_DB_CHECK_SECRET", value);
+  for (const authorization of [null, "Bearer ", "Bearer undefined", `Bearer ${cronSecret}`]) {
     expect((await check(authorization)).status).toBe(401);
   }
   expectNoQuery();
