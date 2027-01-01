@@ -66,7 +66,6 @@ const PUBLIC = [
   "auth/verify",
   "cron/organization-applications", // CRON_SECRET
   "cron/support-requests", // CRON_SECRET
-  "internal/preview-db-check", // PREVIEW_DB_CHECK_SECRET, temporary
 ].map((route) => `app/api/${route}/route.ts`);
 
 const routes = filesIn("app/api", "route.ts");
