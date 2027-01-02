@@ -8,6 +8,7 @@ import {
   isPasswordTooLong,
   isPasswordTooShort,
   isValidEmail,
+  normalizeEmail,
 } from "@/lib/account-rules";
 import { sendVerificationEmail } from "@/lib/email";
 import {
@@ -98,7 +99,8 @@ export async function POST(req: Request) {
       "locale",
     ]);
     if (body instanceof Response) return body;
-    const { email, password, name, locale } = body;
+    const { password, name, locale } = body;
+    const email = normalizeEmail(body.email);
     if (!hasLocale(routing.locales, locale)) {
       return invalidRequest();
     }

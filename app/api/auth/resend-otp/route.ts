@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { normalizeEmail } from "@/lib/account-rules";
 import { sendVerificationEmail } from "@/lib/email";
 import {
   canVerifyEmail,
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   try {
     const body = await readTextFields(req, ["email"]);
     if (body instanceof Response) return body;
-    const { email } = body;
+    const email = normalizeEmail(body.email);
 
     const registration = await readRegistration();
     const result =

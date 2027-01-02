@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
+import { normalizeEmail } from "@/lib/account-rules";
 import type { GoogleIdentity } from "@/lib/google-sign-in";
 import { deriveKey } from "@/lib/pending-registration";
 import {
@@ -52,7 +53,7 @@ export async function readGoogleSignIn(): Promise<(GoogleIdentity & { id: string
     });
     const { jti: id, email, name } = payload;
     return typeof id === "string" && typeof email === "string" && typeof name === "string"
-      ? { id, email, name }
+      ? { id, email: normalizeEmail(email), name }
       : null;
   } catch {
     return null;

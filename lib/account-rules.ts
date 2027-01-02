@@ -9,6 +9,14 @@ const MAX_EMAIL_LENGTH = 254; // The longest address that can receive email.
 const EMAIL =
   /^[^\s\p{Cc}@,;:<>()[\]"\\]+@[^\s\p{Cc}@,;:<>()[\]"\\]+\.[^\s\p{Cc}@,;:<>()[\]"\\]+$/u;
 
+/**
+ * The form in which every email is saved and compared. Only A-Z change: other
+ * letters can turn into different ones, and so into another person's address.
+ */
+export function normalizeEmail(email: string) {
+  return email.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
 export function isValidEmail(email: string) {
   return email.length <= MAX_EMAIL_LENGTH && EMAIL.test(email);
 }

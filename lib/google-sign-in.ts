@@ -1,6 +1,6 @@
 import { Prisma, type User } from "@prisma/client";
 import type { Account, Profile, User as GoogleUser } from "next-auth";
-import { isValidEmail } from "@/lib/account-rules";
+import { isValidEmail, normalizeEmail } from "@/lib/account-rules";
 import {
   canVerifyEmail,
   OPENED_BEFORE,
@@ -26,7 +26,12 @@ function verifiedEmail({ user, account, profile }: GoogleAnswer) {
     return null;
   }
   const { email } = user;
-  return typeof email === "string" && isValidEmail(email) ? email : null;
+  if (typeof email !== "string" || !isValidEmail(email)) return null;
+
+  // Auth.js has changed every letter to lowercase, not only A-Z. That could be
+  // another address than the one Google confirmed.
+  const confirmed = normalizeEmail(profile.email ?? email);
+  return confirmed === normalizeEmail(email) ? confirmed : null;
 }
 
 function usableName(name: unknown) {

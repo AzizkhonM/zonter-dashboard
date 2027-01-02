@@ -311,10 +311,12 @@ describe("registration", () => {
     expect(sessionCookie(response)?.value).toBeTruthy();
   });
 
-  it("KNOWN ISSUE SEC-09: email case creates a separate account", async () => {
-    await createUser();
+  it("SEC-09: email case does not create a separate account", async () => {
+    const before = await createUser();
     const response = await register(post({ ...body, email: "Player@zonter.test" }));
-    expect(response.status).toBe(200);
-    expect(await prisma.user.count()).toBe(2);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "USER_EXISTS" });
+    expect(await prisma.user.findMany()).toEqual([before]);
+    expect(sendMail).not.toHaveBeenCalled();
   });
 });

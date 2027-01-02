@@ -1,3 +1,4 @@
+import { normalizeEmail } from "@/lib/account-rules";
 import {
   canVerifyEmail,
   findNewestCode,
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   try {
     const body = await readTextFields(req, ["email"]);
     if (body instanceof Response) return body;
-    const { email } = body;
+    const email = normalizeEmail(body.email);
 
     const registration = await readRegistration();
     const result =

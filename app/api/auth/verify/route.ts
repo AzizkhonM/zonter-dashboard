@@ -1,6 +1,7 @@
 import { hasLocale } from "next-intl";
 import { NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
+import { normalizeEmail } from "@/lib/account-rules";
 import {
   canVerifyEmail,
   checkCode,
@@ -23,7 +24,8 @@ const refuse = (error: string, status = 400) =>
 export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
   const body = await readTextFields(req, ["email", "code"], ["locale"]);
   if (body instanceof Response) return body;
-  const { email, code, locale, ageConfirmed } = body;
+  const { code, locale, ageConfirmed } = body;
+  const email = normalizeEmail(body.email);
   if (locale !== undefined && !hasLocale(routing.locales, locale)) {
     return invalidRequest();
   }
