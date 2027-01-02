@@ -1,5 +1,6 @@
-import { cookies } from "next/headers";
-import { verifyToken } from "@/lib/jwt";
+import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
+import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -16,23 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function Dashboard() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+export default async function Dashboard({ params }: ProtectedPageProps) {
+  const { userId } = await requireSession(params);
   const t = await getTranslations("Dashboard");
 
-  if (!token) {
-    return <div>Not authorized</div>;
-  }
-
   try {
-    const payload = await verifyToken(token);
-    const userId = payload.userId as string;
-
-    if (!userId) {
-      return <div>Invalid token</div>;
-    }
-
     const organizations = await prisma.organizationMember.findMany({
       where: {
         userId,
@@ -380,7 +369,8 @@ export default async function Dashboard() {
       </div>
     );
   } catch (error) {
-    console.error("Token verification failed:", error);
-    return <div>Invalid token</div>;
+    logError("DASHBOARD_PAGE_ERROR", error);
+    // Shows app/[locale]/error.tsx, which offers to try again.
+    throw new Error(unexpectedError(error).error);
   }
 }

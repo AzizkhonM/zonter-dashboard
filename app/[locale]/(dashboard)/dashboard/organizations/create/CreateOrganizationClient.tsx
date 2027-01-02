@@ -19,12 +19,17 @@ export default function CreateOrganizationPage() {
   const errorMessages = {
     UNAUTHORIZED: "organization.errors.UNAUTHORIZED",
     INVALID_TOKEN: "organization.errors.INVALID_TOKEN",
+    USER_NOT_FOUND: "organization.errors.USER_NOT_FOUND",
+    FORBIDDEN: "organization.errors.FORBIDDEN",
+    AGE_CONFIRMATION_REQUIRED: "organization.errors.AGE_CONFIRMATION_REQUIRED",
+    INVALID_REQUEST_BODY: "organization.errors.INVALID_REQUEST_BODY",
     PENDING_REQUEST_EXISTS: "organization.errors.PENDING_REQUEST_EXISTS",
     INVALID_NAME: "organization.errors.INVALID_NAME",
     INVALID_TYPE: "organization.errors.INVALID_TYPE",
     INVALID_COUNTRY: "organization.errors.INVALID_COUNTRY",
     INVALID_LOGO_TYPE: "organization.errors.INVALID_LOGO_TYPE",
     LOGO_TOO_LARGE: "organization.errors.LOGO_TOO_LARGE",
+    SERVICE_UNAVAILABLE: "organization.errors.SERVICE_UNAVAILABLE",
     SERVER_ERROR: "organization.errors.SERVER_ERROR",
   } as const;
 
@@ -165,10 +170,18 @@ export default function CreateOrganizationPage() {
         formData.append("logo", logo);
       }
 
-      const res = await fetch("/api/organizations", {
-        method: "POST",
-        body: formData,
-      });
+      let res: Response;
+
+      try {
+        res = await fetch("/api/organizations", {
+          method: "POST",
+          body: formData,
+        });
+      } catch {
+        // No answer at all: the server could not be reached.
+        toast.error(t("organization.errors.NETWORK_ERROR"));
+        return;
+      }
 
       const data = await res.json();
 
@@ -193,7 +206,7 @@ export default function CreateOrganizationPage() {
       router.push(dashboardPath);
     } catch (error) {
       console.error("SUBMIT ERROR:", error);
-      toast.error("Something went wrong");
+      toast.error(t(errorMessages.SERVER_ERROR));
     } finally {
       setSaving(false);
     }

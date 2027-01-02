@@ -310,17 +310,45 @@
     "PASSWORDS_DO_NOT_MATCH": "Passwords do not match",
     "USER_EXISTS": "User already exists",
     "INVALID_CREDENTIALS": "Invalid email or password",
+    "ACCOUNT_INACTIVE": "This account is not active. You cannot sign in with it.",
     "SERVER_ERROR": "A server error occurred",
+    "INVALID_REQUEST": "Invalid request.",
+    "NAME_TOO_SHORT": "Name must contain at least 4 characters",
+    "INVALID_EMAIL": "Invalid email format",
+    "PASSWORD_TOO_SHORT": "Password must contain at least 8 characters",
+    "PASSWORD_TOO_LONG": "Password is too long. Please choose a shorter one",
+    "AGE_CONFIRMATION_REQUIRED": "Please confirm that you are at least 18 years old.",
+    "GOOGLE_SESSION_EXPIRED": "Your Google sign-in has expired. Please sign in with Google again.",
+    "GOOGLE_SIGN_IN_AGAIN": "This account has changed. Please sign in with Google again.",
+    "POLICY_CHANGED": "The statement has changed. Please reload the page.",
+    "ACCOUNT_CHANGED": "Your sign-in has changed. Please reload the page.",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again in a moment.",
+    "confirmAge": {
+      "title": "Confirm your age",
+      "description": "You are signed in as",
+      "submit": "Continue",
+      "logout": "Log out"
+    },
+    "googleConfirm": {
+      "title": "One last step",
+      "description": "You are signing in with Google as",
+      "submit": "Create account",
+      "cancel": "Cancel"
+    },
     "existing_otp": "Verification code was already sent to your email",
     "new_otp": "New verification code sent to your email",
     "verifyTitle": "Verify email",
     "verifySubtitle": "Enter code sent to your email",
+    "verifyingEmail": "Verifying email:",
     "6-digitCode": "Enter 6-digit code",
     "codeExpiresIn": "Code expires in: ",
     "blockedUntil": "Blocked until:  ",
     "resendCode": "Resend code",
     "NO_VERIFICATION_FOUND": "No verification request found",
+    "REGISTRATION_SESSION_EXPIRED": "Your registration session has expired. Please register again.",
     "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 10 minutes.",
+    "CODE_LIMIT_HOUR": "Only 5 codes can be sent per hour. Please try again later.",
+    "CODE_LIMIT_DAY": "Only 10 codes can be sent in 24 hours. Please try again later.",
     "CODE_EXPIRED": "The code has expired. Please request a new one.",
     "INVALID_CODE": "Invalid code. Please try again.",
     "or": "or",
@@ -330,6 +358,7 @@
       "nameNoNumbers": "Name should not contain numbers",
       "email": "Invalid email format",
       "password": "Password must contain at least 8 characters",
+      "passwordTooLong": "Password is too long. Please choose a shorter one",
       "confirmPassword": "Passwords do not match"
     }
   },
@@ -400,6 +429,7 @@
       "passwordSuccess": "Password changed successfully",
       "passwordErrors": {
         "minLength": "Password must be at least 8 characters long",
+        "maxLength": "Password is too long. Please choose a shorter one",
         "mismatch": "New passwords do not match",
         "current": "Current password is incorrect"
       }
@@ -439,12 +469,18 @@
       "errors": {
         "UNAUTHORIZED": "Authorization is required.",
         "INVALID_TOKEN": "Your session is invalid. Please log in again.",
+        "USER_NOT_FOUND": "Your account could not be found. Please sign in again.",
+        "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
+        "FORBIDDEN": "Your account is inactive and cannot submit an organization application.",
+        "INVALID_REQUEST_BODY": "The form data could not be processed. Please refresh the page and try again.",
         "PENDING_REQUEST_EXISTS": "You already have an organization request under review.",
         "INVALID_NAME": "The organization name is invalid.",
         "INVALID_TYPE": "Please select an organization type.",
         "INVALID_COUNTRY": "Please select a country.",
-        "INVALID_LOGO_TYPE": "The logo must be in PNG, JPEG, or WebP format.",
+        "INVALID_LOGO_TYPE": "The logo content does not match a supported image format. Please upload a valid PNG, JPEG or WebP image.",
         "LOGO_TOO_LARGE": "The logo size must not exceed 5 MB.",
+        "NETWORK_ERROR": "Unable to connect to the server. Check your internet connection and try again.",
+        "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Your application may already have been saved. Please try again in a moment.",
         "SERVER_ERROR": "Something went wrong on the server. Please try again later."
       },
       "success": {
@@ -554,10 +590,14 @@
         "error": "Failed to send your message.",
         "errors": {
           "UNAUTHORIZED": "Please log in first.",
+          "INVALID_TOKEN": "Your session is invalid or has expired. Please sign in again.",
           "INVALID_REQUEST": "Invalid request.",
           "SUBJECT_TOO_SHORT": "The subject must be at least 3 characters long.",
           "MESSAGE_TOO_SHORT": "The message must be at least 10 characters long.",
           "USER_NOT_FOUND": "User not found.",
+          "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
+          "FORBIDDEN": "Your account does not have access. Please sign in again.",
+          "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Your message may already have been sent, so sending it again could create a duplicate. Please wait a moment.",
           "SERVER_ERROR": "Something went wrong. Please try again later."
         }
       },
@@ -578,6 +618,7 @@
       "organizations": "Organizations",
       "users": "Users",
       "reports": "Reports",
+      "supportRequests": "Support",
       "feedback": "Feedback",
       "settings": "Settings",
       "logout": "Logout"
@@ -628,7 +669,8 @@
         "website": "Website"
       },
       "values": {
-        "unnamedUser": "Unnamed user"
+        "unnamedUser": "Unnamed user",
+        "deletedUser": "Deleted account"
       },
       "modal": {
         "close": "Close"
@@ -685,6 +727,41 @@
         "unnamedOwner": "Unnamed user"
       }
     },
+    "supportRequests": {
+      "title": "Support Requests",
+      "description": "Read and close messages sent from the Help page.",
+      "loading": "Loading...",
+      "error": "Failed to load support requests.",
+      "detailsError": "Failed to load this request. Go back and try again.",
+      "empty": "No support requests found.",
+      "deletedUser": "Deleted account",
+      "filters": {
+        "open": "Open",
+        "closed": "Closed",
+        "all": "All"
+      },
+      "fields": {
+        "subject": "Subject",
+        "sender": "Sender",
+        "email": "Email",
+        "status": "Status",
+        "created": "Received",
+        "closed": "Closed"
+      },
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      },
+      "actions": {
+        "back": "Back",
+        "close": "Close request",
+        "closing": "Closing..."
+      },
+      "toast": {
+        "closed": "Support request closed.",
+        "error": "Failed to close the support request."
+      }
+    },
     "organizationDetails": {
       "title": "Organization Details",
       "description": "View and manage detailed organization information.",
@@ -693,9 +770,16 @@
       "errors": {
         "ORGANIZATION_NOT_FOUND": "Organization not found.",
         "UNAUTHORIZED": "Authorization is required.",
+        "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
         "FORBIDDEN": "You do not have permission to perform this action.",
         "INVALID_TOKEN": "The session is invalid.",
-        "SERVER_ERROR": "Something went wrong on the server."
+        "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Reload the page to see the current status before trying again.",
+        "SERVER_ERROR": "Something went wrong on the server.",
+        "STATUS_CHANGED_CONCURRENTLY": "Another administrator has just changed this organization’s status, so your change was not saved. Check the current status before trying again.",
+        "STATUS_ALREADY_SET": "The organization already has this status.",
+        "INVALID_STATUS_TRANSITION": "This change is not possible from the organization’s current status.",
+        "REASON_REQUIRED": "Please enter a reason.",
+        "INVALID_STATUS": "The selected status is not valid."
       },
       "status": {
         "active": "Active",
@@ -741,6 +825,11 @@
     }
   },
   "common": {
+    "errorPage": {
+      "title": "This page is temporarily unavailable",
+      "description": "Something went wrong while loading this page. Please try again in a moment.",
+      "retry": "Try again"
+    },
     "organization": {
       "types": {
         "company": "Company",
@@ -781,9 +870,11 @@
       "errors": {
         "UNAUTHORIZED": "Authorization is required.",
         "INVALID_TOKEN": "The session is invalid.",
+        "AGE_CONFIRMATION_REQUIRED": "Please confirm your age first. Reload the page to continue.",
         "FORBIDDEN": "You do not have permission to perform this action.",
         "REQUEST_NOT_FOUND": "Organization request not found.",
         "REQUEST_ALREADY_REVIEWED": "This organization request has already been reviewed.",
+        "APPLICANT_NOT_FOUND": "The applicant’s account no longer exists, so this request cannot be approved.",
         "REVIEW_NOTE_REQUIRED": "Please provide a reason for rejection.",
         "INVALID_ACTION": "Invalid action.",
         "INVALID_REQUEST_BODY": "Invalid request data.",

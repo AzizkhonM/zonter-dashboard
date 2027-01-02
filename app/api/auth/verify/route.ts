@@ -1,92 +1,99 @@
-import { prisma } from "@/lib/prisma";
+import { hasLocale } from "next-intl";
 import { NextResponse } from "next/server";
-import crypto from "crypto";
+import { routing } from "@/i18n/routing";
+import { normalizeEmail } from "@/lib/account-rules";
+import {
+  canVerifyEmail,
+  checkCode,
+  withLockedUser,
+} from "@/lib/email-verification";
 import { signToken } from "@/lib/jwt";
-import { sendTelegramMessage } from "@/lib/telegram";
+import {
+  invalidRequest,
+  readRegistration,
+  readTextFields,
+  registrationExpired,
+} from "@/lib/pending-registration";
+import { readAgeConsent, saveAgeAcceptance } from "@/lib/policy-acceptance";
+import { setSessionCookie } from "@/lib/session-cookie";
+import { withSafeErrors } from "@/lib/safe-log";
 
-function hashCode(code: string) {
-  return crypto.createHash("sha256").update(code).digest("hex");
-}
+const refuse = (error: string, status = 400) =>
+  NextResponse.json({ error }, { status });
 
-export async function POST(req: Request) {
-  const { email, code } = await req.json();
-
-  const record = await prisma.emailVerification.findFirst({
-    where: { email },
-    orderBy: { createdAt: "desc" },
-  });
-
-  if (!record) {
-    return NextResponse.json(
-      { error: "NO_VERIFICATION_FOUND" },
-      { status: 400 }
-    );
+export const POST = withSafeErrors("VERIFY_ERROR", async (req: Request) => {
+  const body = await readTextFields(req, ["email", "code"], ["locale"]);
+  if (body instanceof Response) return body;
+  const { code, locale, ageConfirmed } = body;
+  const email = normalizeEmail(body.email);
+  if (locale !== undefined && !hasLocale(routing.locales, locale)) {
+    return invalidRequest();
   }
 
-  // 1. BLOCK CHECK (MUST BE FIRST)
-  if (record.blockedUntil && record.blockedUntil > new Date()) {
-    return NextResponse.json({ error: "TOO_MANY_ATTEMPTS" }, { status: 429 });
-  }
+  const registration = await readRegistration();
+  if (!registration) return registrationExpired();
 
-  // 2. EXPIRE CHECK
-  if (record.expiresAt < new Date()) {
-    return NextResponse.json({ error: "CODE_EXPIRED" }, { status: 400 });
-  }
+  // The code page asks if the registration has no consent, for example after a
+  // login. An answer given there counts, whatever it is.
+  const ageConsent =
+    ageConfirmed === undefined
+      ? registration.ageConsent
+      : readAgeConsent(ageConfirmed, locale);
 
-  // 3. VALIDATE
-  const isValid = record.codeHash === hashCode(code);
+  const result = await withLockedUser(
+    { id: registration.userId },
+    async (tx, account) => {
+      if (
+        !canVerifyEmail(account) ||
+        account.email !== email ||
+        !registration.isFor(account)
+      ) {
+        return { status: "registration_expired" } as const;
+      }
 
-  // 4. IF WRONG → increase attempts
-  if (!isValid) {
-    const newAttempts = record.attempts + 1;
+      // Before the code, so that it stays valid and no attempt is counted.
+      if (!ageConsent) return { status: "age_confirmation_required" } as const;
 
-    // if limit reached → block
-    if (newAttempts >= 5) {
-      await prisma.emailVerification.update({
-        where: { id: record.id },
-        data: {
-          attempts: newAttempts,
-          blockedUntil: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
-        },
+      const check = await checkCode(tx, account, code);
+      if (check.status !== "correct") return check;
+
+      // Together with the activation: neither can be saved without the other.
+      await saveAgeAcceptance(tx, account.id, ageConsent);
+      const user = await tx.user.update({
+        where: { id: account.id, isActive: false },
+        data: { isActive: true },
       });
+      // All of them: an older code must not work after the newest is used.
+      await tx.emailVerification.deleteMany({ where: { email: account.email } });
+      return { status: "verified", user } as const;
+    }
+  );
 
+  switch (result.status) {
+    case "registration_expired":
+      return registrationExpired();
+    case "age_confirmation_required":
+      return refuse("AGE_CONFIRMATION_REQUIRED");
+    case "missing":
+      return refuse("NO_VERIFICATION_FOUND");
+    case "blocked":
+      return refuse("TOO_MANY_ATTEMPTS", 429);
+    case "expired":
+      return refuse("CODE_EXPIRED");
+    case "wrong":
+      return refuse("INVALID_CODE");
+    case "now_blocked":
       return NextResponse.json(
         {
           error: "TOO_MANY_ATTEMPTS",
           code: "TOO_MANY_ATTEMPTS",
-          blockedUntil: new Date(Date.now() + 10 * 60 * 1000),
+          blockedUntil: result.blockedUntil,
         },
         { status: 429 }
       );
-    }
-
-    await prisma.emailVerification.update({
-      where: { id: record.id },
-      data: { attempts: newAttempts },
-    });
-
-    return NextResponse.json({ error: "INVALID_CODE" }, { status: 400 });
   }
 
-  // 5. SUCCESS → activate user
-  const user = await prisma.user.update({
-    where: { email },
-    data: { isActive: true },
-  });
-
-  await sendTelegramMessage(
-    `🆕 <b>New Zonter user verified</b>\n\n` +
-      `👤 <b>Name:</b> ${user.name ?? "—"}\n` +
-      `📧 <b>Email:</b> ${user.email}\n` +
-      `🆔 <b>User ID:</b> <code>${user.id}</code>\n` +
-      `🔑 <b>Provider:</b> Email & Password`
-  );
-
-  // optional cleanup
-  await prisma.emailVerification.delete({
-    where: { id: record.id },
-  });
-
+  const { user } = result;
   const token = await signToken({
     userId: user.id,
     role: user.role,
@@ -94,12 +101,9 @@ export async function POST(req: Request) {
 
   const res = NextResponse.json({ success: true });
 
-  res.cookies.set("token", token, {
-    httpOnly: true,
-    secure: false,
-    sameSite: "lax",
-    path: "/",
-  });
+  setSessionCookie(res.cookies, token);
+  // The registration cookie stays: by the time this answer arrives, it may
+  // belong to a newer registration. For this account it no longer works.
 
   return res;
-}
+});

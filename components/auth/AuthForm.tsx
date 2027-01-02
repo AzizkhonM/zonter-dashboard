@@ -4,9 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import "@/app/globals.css";
+import {
+  isNameTooShort,
+  isPasswordTooLong,
+  isPasswordTooShort,
+  isValidEmail,
+} from "@/lib/account-rules";
+import { savePendingRegistration } from "@/lib/pending-storage";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { signIn } from "next-auth/react";
+import AgeConfirmation from "@/components/auth/AgeConfirmation";
 
 type AuthType = "login" | "register";
 type ApiResponse = {
@@ -29,9 +37,8 @@ export default function AuthForm({ type }: { type: AuthType }) {
   const isLogin = type === "login";
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const localeSet = new Set(["uz", "en", "ru"]);
   const segment = pathname.split("/")[1];
-  const locale = localeSet.has(segment) ? segment : "uz";
+  const locale = segment === "en" || segment === "ru" ? segment : "uz";
 
   const t = useTranslations("Auth");
 
@@ -39,9 +46,15 @@ export default function AuthForm({ type }: { type: AuthType }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [error, setError] = useState("");
+  // The code page sends people back here when their registration has expired.
+  const [error, setError] = useState(
+    !isLogin && searchParams.get("session") === "expired"
+      ? "REGISTRATION_SESSION_EXPIRED"
+      : ""
+  );
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
@@ -61,23 +74,33 @@ export default function AuthForm({ type }: { type: AuthType }) {
     return `/${locale}${path}${queryString}`;
   };
 
+  // Existing accounts must be able to sign in, whatever the rules are now.
+  const emailAccepted = isLogin
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    : isValidEmail(email);
+
+  const passwordProblem = isPasswordTooShort(password)
+    ? t("errors.password")
+    : isPasswordTooLong(password)
+      ? t("errors.passwordTooLong")
+      : undefined;
+
   function validateForm() {
     const newErrors: typeof errors = {};
 
     // Name validation (FAQAT REGISTER)
-    if (!isLogin && name.trim().length < 4) {
+    if (!isLogin && isNameTooShort(name)) {
       newErrors.name = t("errors.name");
     }
 
     // Email validation (IKKALA JOYDA)
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailAccepted) {
       newErrors.email = t("errors.email");
     }
 
     // Password validation (FAQAT REGISTER)
-    if (!isLogin && password.length < 8) {
-      newErrors.password = t("errors.password");
+    if (!isLogin && passwordProblem) {
+      newErrors.password = passwordProblem;
     }
 
     // Confirm password validation (FAQAT REGISTER)
@@ -96,10 +119,11 @@ export default function AuthForm({ type }: { type: AuthType }) {
 
     if (!isLogin) {
       return (
-        name.trim().length >= 4 &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-        password.length >= 8 &&
+        !isNameTooShort(name) &&
+        emailAccepted &&
+        !passwordProblem &&
         password === confirmPassword &&
+        ageConfirmed &&
         !hasActiveErrors
       );
     }
@@ -122,7 +146,7 @@ export default function AuthForm({ type }: { type: AuthType }) {
       const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
       const body = isLogin
         ? { email, password, locale }
-        : { name, email, password, locale };
+        : { name, email, password, locale, ageConfirmed };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -140,18 +164,14 @@ export default function AuthForm({ type }: { type: AuthType }) {
       }
 
       if (!res.ok) {
-        console.log(data);
-        
         if (data.code === "EMAIL_NOT_VERIFIED") {
           // ✅ localStorage ga save
-          localStorage.setItem("pendingEmail", email);
-          localStorage.setItem("pendingName", name);
-          localStorage.setItem("pendingLocale", locale);
+          savePendingRegistration({ email, name, locale });
 
           // ✅ /register/verify ga o'tish (query param yo'q)
           if (pathname.includes("/login")) {
-            // Login uchun - query param saqlanadi (eski yechim)
-            router.push(`${pathname}?step=verify`);
+            // The code page is the same for both, and login has sent a code.
+            router.push(pathname.replace(/\/login$/, "/register/verify"));
           } else {
             // Register uchun - alohida path
             router.push(`${pathname}/verify`);
@@ -164,12 +184,12 @@ export default function AuthForm({ type }: { type: AuthType }) {
       }
 
       if (isLogin) {
-        router.push(data.redirectTo || "/dashboard");
+        // Not withLocale(): it would also copy this page's query.
+        const path = data.redirectTo || "/dashboard";
+        router.push(locale === "uz" ? path : `/${locale}${path}`);
       } else {
         // Register success - verify page ga o'tish
-        localStorage.setItem("pendingEmail", email);
-        localStorage.setItem("pendingName", name);
-        localStorage.setItem("pendingLocale", locale);
+        savePendingRegistration({ email, name, locale });
 
         router.push(`${pathname}/verify`);
       }
@@ -200,7 +220,7 @@ export default function AuthForm({ type }: { type: AuthType }) {
               onBlur={() => {
                 const trimmedName = name.trim();
 
-                if (trimmedName.length < 4) {
+                if (isNameTooShort(name)) {
                   setErrors({
                     ...errors,
                     name: t("errors.name"),
@@ -228,8 +248,7 @@ export default function AuthForm({ type }: { type: AuthType }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             onBlur={() => {
-              const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-              if (!emailRegex.test(email)) {
+              if (!emailAccepted) {
                 setErrors({ ...errors, email: t("errors.email") });
               } else {
                 setErrors({ ...errors, email: undefined });
@@ -250,18 +269,10 @@ export default function AuthForm({ type }: { type: AuthType }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onBlur={() => {
-                if (!isLogin) {
-                  if (password.length < 8) {
-                    setErrors({
-                      ...errors,
-                      password: t("errors.password"),
-                    });
-                  } else {
-                    setErrors({ ...errors, password: undefined });
-                  }
-                } else {
-                  setErrors({ ...errors, password: undefined });
-                }
+                setErrors({
+                  ...errors,
+                  password: isLogin ? undefined : passwordProblem,
+                });
               }}
               required
             />
@@ -312,6 +323,14 @@ export default function AuthForm({ type }: { type: AuthType }) {
               <p className="field-error">{errors.confirmPassword}</p>
             )}
           </div>
+        )}
+
+        {!isLogin && (
+          <AgeConfirmation
+            locale={locale}
+            checked={ageConfirmed}
+            onChange={setAgeConfirmed}
+          />
         )}
 
         {error && <p className="error-msg">{t(error)}</p>}

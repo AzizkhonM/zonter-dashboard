@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
 import CreateOrganizationClient from "./CreateOrganizationClient";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,6 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function CreateOrganizationPage() {
+export default async function CreateOrganizationPage({ params }: ProtectedPageProps) {
+  await requireSession(params);
+
   return <CreateOrganizationClient />;
 }

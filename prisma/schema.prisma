@@ -39,6 +39,11 @@ enum OrganizationRequestStatus {
   REJECTED
 }
 
+enum SupportRequestStatus {
+  OPEN
+  CLOSED
+}
+
 enum OrganizationInviteStatus {
   PENDING
   ACCEPTED
@@ -74,6 +79,12 @@ enum NotificationType {
   ORGANIZATION_INVITE_REJECTED
 }
 
+enum PolicyType {
+  AGE_18_PLUS
+  TERMS_OF_SERVICE
+  PRIVACY_POLICY
+}
+
 model User {
   id           String       @id @default(cuid())
   name         String?
@@ -87,6 +98,8 @@ model User {
 
   organizationMembers OrganizationMember[]
   notifications Notification[]
+  supportRequests SupportRequest[]
+  policyAcceptances PolicyAcceptance[]
 
   organizationRequests OrganizationRequest[] @relation("OrganizationRequestOwner")
   reviewedOrganizationRequests OrganizationRequest[] @relation("OrganizationRequestReviewer")
@@ -147,8 +160,9 @@ model OrganizationMember {
 }
 
 model OrganizationRequest {
-  id     String @id @default(cuid())
-  userId String
+  id     String  @id @default(cuid())
+  /// Empty once the account is deleted. The application itself stays.
+  userId String?
 
   name                   String
   description            String?
@@ -171,7 +185,7 @@ model OrganizationRequest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation("OrganizationRequestOwner", fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation("OrganizationRequestOwner", fields: [userId], references: [id], onDelete: SetNull)
 
   reviewedBy User? @relation("OrganizationRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
@@ -222,4 +236,45 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@index([organizationId])
+}
+
+model SupportRequest {
+  id     String  @id @default(cuid())
+  /// Name and email are read from the account, never copied here. If the account
+  /// is deleted, the request stays without them.
+  userId String?
+
+  subject String
+  message String
+
+  status   SupportRequestStatus @default(OPEN)
+  /// The 12-month retention period starts here.
+  closedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model PolicyAcceptance {
+  /// Random, unlike cuid(), which contains the time of creation.
+  id     String  @id @default(uuid())
+  /// Empty once the account is deleted. The record itself stays.
+  userId String?
+
+  type    PolicyType
+  /// The published text that was shown. Counted separately for each type.
+  version String
+  /// The language that was shown. No default: it must never be guessed.
+  locale  Locale
+
+  acceptedAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, type, version])
 }

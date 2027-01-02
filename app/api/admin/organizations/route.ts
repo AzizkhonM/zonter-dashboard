@@ -1,36 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
-import { cookies } from "next/headers";
+import { requireAdminApi } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
+import { logError } from "@/lib/safe-log";
 
 export async function GET() {
+  const headers = { "Cache-Control": "private, no-store" };
+
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
-
-    if (!token) {
-      return NextResponse.json(
-        { error: "UNAUTHORIZED" },
-        { status: 401 },
-      );
-    }
-
-    let decoded;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json(
-        { error: "INVALID_TOKEN" },
-        { status: 401 },
-      );
-    }
-
-    if (!decoded?.userId || decoded.role !== "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "FORBIDDEN" },
-        { status: 403 },
-      );
+    const admin = await requireAdminApi();
+    if (admin instanceof Response) {
+      admin.headers.set("Cache-Control", headers["Cache-Control"]);
+      return admin;
     }
 
     const organizations = await prisma.organization.findMany({
@@ -83,16 +64,18 @@ export async function GET() {
       members: undefined,
     }));
 
-    return NextResponse.json({
-      success: true,
-      organizations: result,
-    });
-  } catch (error) {
-    console.error("GET ADMIN ORGANIZATIONS ERROR:", error);
-
     return NextResponse.json(
-      { error: "SERVER_ERROR" },
-      { status: 500 },
+      {
+        success: true,
+        organizations: result,
+      },
+      { headers },
     );
+  } catch (error) {
+    logError("GET_ADMIN_ORGANIZATIONS_ERROR", error);
+
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }

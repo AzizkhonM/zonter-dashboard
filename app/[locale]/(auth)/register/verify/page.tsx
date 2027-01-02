@@ -6,23 +6,40 @@ import OtpVerify from "@/components/auth/OtpVerify";
 
 export default function VerifyPage() {
   const router = useRouter();
-  const [isChecking, setIsChecking] = useState(true);
-  const [email, setEmail] = useState("");
+  const [pending, setPending] = useState<{
+    id: string | null;
+    email: string;
+  } | null>(null);
 
   useEffect(() => {
-    const pendingEmail = localStorage.getItem("pendingEmail");
+    function followRegistration() {
+      const email = localStorage.getItem("pendingEmail");
 
-    if (!pendingEmail) {
-      router.replace(".");
-    } else {
-      setEmail(pendingEmail);
-      setIsChecking(false);
+      if (!email) {
+        setPending(null);
+        router.replace(".");
+      } else {
+        setPending({ id: localStorage.getItem("pendingId"), email });
+      }
     }
+
+    followRegistration();
+
+    // Another tab may start a new registration or finish this one.
+    window.addEventListener("storage", followRegistration);
+    return () => window.removeEventListener("storage", followRegistration);
   }, [router]);
 
-  if (isChecking) {
+  if (!pending) {
     return null;
   }
 
-  return <OtpVerify email={email} type="register" />;
+  // The key starts over for a new registration, even with the same email.
+  return (
+    <OtpVerify
+      key={`${pending.id}:${pending.email}`}
+      email={pending.email}
+      type="register"
+    />
+  );
 }

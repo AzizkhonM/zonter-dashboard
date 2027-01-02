@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useCallback, useRef, useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import AgeConfirmation from "@/components/auth/AgeConfirmation";
+import {
+  clearPendingRegistration,
+  finishPendingRegistration,
+} from "@/lib/pending-storage";
 
 type ApiResponse = {
   success?: boolean;
@@ -15,6 +20,7 @@ type ApiResponse = {
     | "TOO_MANY_ATTEMPTS";
   expiresAt?: string | Date;
   blockedUntil?: string | Date;
+  ageConfirmationRequired?: boolean;
 };
 
 export default function OtpVerify({
@@ -25,6 +31,7 @@ export default function OtpVerify({
   type?: "login" | "register";
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -33,13 +40,54 @@ export default function OtpVerify({
   const [expiresAt, setExpiresAt] = useState<Date | null>(null);
   const [canResend, setCanResend] = useState(false);
   const [blockedTimeLeft, setBlockedTimeLeft] = useState<number | null>(null);
+  const [timerVersion, setTimerVersion] = useState(0);
+  // Only if this registration has no consent yet, for example after a login.
+  const [askAge, setAskAge] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   const t = useTranslations("Auth");
+  const language = useLocale();
+  const locale = language === "en" || language === "ru" ? language : "uz";
+
+  const onPage = useRef(false);
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+    };
+  }, []);
+
+  // Without a valid registration session no code can work, so start over.
+  // `pendingId` is the saved one from when the refused request was sent.
+  const restartRegistration = useCallback((pendingId: string | null) => {
+    if (!onPage.current) return;
+
+    // Another tab may have started a registration with a different email.
+    if (localStorage.getItem("pendingEmail") === email) {
+      // Or with the same one: then it is valid, and only this answer is old.
+      if (localStorage.getItem("pendingId") !== pendingId) {
+        setTimerVersion((v) => v + 1);
+        return;
+      }
+
+      clearPendingRegistration();
+    }
+
+    setOtp("");
+    setToast("");
+    setExpiresAt(null);
+    setTimeLeft(null);
+    setBlockedTimeLeft(null);
+    setCanResend(false);
+
+    router.replace(`${pathname.replace(/\/verify$/, "")}?session=expired`);
+  }, [email, pathname, router]);
 
   // useEffect: expiresAt ni DB dan olib, timer boshlash
   // useEffect: expiresAt ni DB dan olib, timer boshlash
   useEffect(() => {
     async function getExpiryTime() {
+      const pendingId = localStorage.getItem("pendingId");
       try {
         const res = await fetch("/api/auth/otp-expiry", {
           method: "POST",
@@ -49,6 +97,7 @@ export default function OtpVerify({
 
         if (res.ok) {
           const data = await res.json();
+          setAskAge(data.ageConfirmationRequired === true);
 
           // ✅ Blocked check
           if (data.blockedUntil) {
@@ -68,6 +117,8 @@ export default function OtpVerify({
               setBlockedTimeLeft(0);
               setCanResend(true);
             }
+          } else {
+            setBlockedTimeLeft(null);
           }
 
           // ✅ Normal OTP timer
@@ -81,14 +132,23 @@ export default function OtpVerify({
             );
             setTimeLeft(Math.max(0, remaining));
           }
+        } else {
+          const data: ApiResponse = await res.json();
+          if (data.error !== "REGISTRATION_SESSION_EXPIRED") {
+            setCanResend(true);
+          } else if (localStorage.getItem("pendingEmail")) {
+            // Without a saved email, the code was accepted in the meantime.
+            restartRegistration(pendingId);
+          }
         }
       } catch (err) {
         console.error("Error fetching expiry time:", err);
+        setCanResend(true);
       }
     }
 
     getExpiryTime();
-  }, [email]);
+  }, [email, timerVersion, restartRegistration]);
 
   // Timer countdown
   useEffect(() => {
@@ -117,6 +177,7 @@ export default function OtpVerify({
   async function handleResendOtp() {
     setError("");
     setLoading(true);
+    const pendingId = localStorage.getItem("pendingId");
     try {
       const res = await fetch("/api/auth/resend-otp", {
         method: "POST",
@@ -134,7 +195,14 @@ export default function OtpVerify({
       }
 
       if (!res.ok) {
+        if (data.error === "REGISTRATION_SESSION_EXPIRED") {
+          restartRegistration(pendingId);
+          return;
+        }
+
         setError(data.error || "Failed to resend");
+        // Another tab may have requested the code, so show its countdown here.
+        if (data.error === "existing_otp") setTimerVersion((v) => v + 1);
         return;
       }
 
@@ -219,6 +287,7 @@ export default function OtpVerify({
   async function handleVerify() {
     setError("");
     setLoading(true);
+    const pendingId = localStorage.getItem("pendingId");
     try {
       const res = await fetch("/api/auth/verify", {
         method: "POST",
@@ -226,6 +295,7 @@ export default function OtpVerify({
         body: JSON.stringify({
           email,
           code: otp,
+          ...(askAge && { ageConfirmed, locale }),
         }),
       });
 
@@ -238,9 +308,20 @@ export default function OtpVerify({
         return;
       }
 
-      console.log(data);
-
       if (!res.ok) {
+        if (data.error === "REGISTRATION_SESSION_EXPIRED") {
+          restartRegistration(pendingId);
+          return;
+        }
+
+        // The code was not checked, so it stays in the fields.
+        if (data.error === "AGE_CONFIRMATION_REQUIRED") {
+          setAskAge(true);
+          setAgeConfirmed(false);
+          setError(data.error);
+          return;
+        }
+
         // TOO_MANY_ATTEMPTS - blocked holat
         if (data.code === "TOO_MANY_ATTEMPTS") {
           setError(data.error || "Too many attempts");
@@ -276,11 +357,10 @@ export default function OtpVerify({
       }
 
       // Success
-      localStorage.removeItem("pendingEmail");
-      localStorage.removeItem("pendingName");
-      localStorage.removeItem("pendingLocale");
+      finishPendingRegistration(email, pendingId);
 
-      router.push("/dashboard");
+      // Keeps the language in front, if there is one.
+      router.push(pathname.replace(/\/register\/verify$/, "/dashboard"));
     } finally {
       setLoading(false);
     }
@@ -309,7 +389,12 @@ export default function OtpVerify({
   return (
     <div className="form-container">
       <h1 className="form-title">{t("verifyTitle")}</h1>
-      <p className="form-subtitle">{t("verifySubtitle")}</p>
+      <p className="form-subtitle">
+        {t("verifySubtitle")}
+        <span className="verify-email">
+          {t("verifyingEmail")} <strong>{email}</strong>
+        </span>
+      </p>
 
       <div className="form">
         {toast && <p className="toast-msg">{toast}</p>}
@@ -333,6 +418,14 @@ export default function OtpVerify({
           ))}
         </div>
 
+        {askAge && (
+          <AgeConfirmation
+            locale={locale}
+            checked={ageConfirmed}
+            onChange={setAgeConfirmed}
+          />
+        )}
+
         {error && <p className="error-msg">{t(error)}</p>}
 
         <button
@@ -341,6 +434,7 @@ export default function OtpVerify({
           disabled={
             loading ||
             otp.length !== 6 ||
+            (askAge && !ageConfirmed) ||
             (blockedTimeLeft !== null && blockedTimeLeft > 0) ||
             (timeLeft !== null && timeLeft === 0) // ← OTP expire qilganida disabled
           }
@@ -376,8 +470,9 @@ export default function OtpVerify({
           </div>
         )}
 
-        {/* Resend button - FAQAT blocked tugagandan keyin */}
-        {blockedTimeLeft === 0 && (
+        {/* Resend button - after a block, or when the timer could not be loaded */}
+        {(blockedTimeLeft === 0 ||
+          (blockedTimeLeft === null && timeLeft === null && canResend)) && (
           <button
             className="resend-link"
             onClick={handleResendOtp}
@@ -406,6 +501,17 @@ export default function OtpVerify({
           font-size: 0.9rem;
           color: var(--text-muted);
           margin-bottom: 28px;
+        }
+
+        .verify-email {
+          display: block;
+          margin-top: 6px;
+          overflow-wrap: anywhere;
+        }
+
+        .verify-email strong {
+          font-weight: 600;
+          color: var(--text-white);
         }
 
         .form {

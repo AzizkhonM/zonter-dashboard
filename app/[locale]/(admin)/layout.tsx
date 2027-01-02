@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Link } from "@/i18n/navigation";
-import { usePathname, useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { usePathname } from "next/navigation";
 import AdminLang from "@/components/AdminLang";
 
 interface AdminLayoutProps {
@@ -26,9 +26,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       try {
         const response = await fetch("/api/auth/me");
 
-        if (!response.ok) return;
-
         const data = await response.json();
+
+        if (!response.ok) {
+          // This tab is older than the question. The server leads the page to it.
+          if (data.error === "AGE_CONFIRMATION_REQUIRED") {
+            window.location.reload();
+          }
+          return;
+        }
 
         if (data.user) {
           setUser({
@@ -257,6 +263,32 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               </svg>
 
               <span>{t("reports")}</span>
+            </Link>
+
+            <Link
+              href="/admin/support-requests"
+              className={`admin-nav-item ${
+                pathname.startsWith("/admin/support-requests")
+                  ? "admin-nav-item-active"
+                  : ""
+              }`}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 6h16v12H4zM4 7l8 6 8-6"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+              </svg>
+
+              <span>{t("supportRequests")}</span>
             </Link>
 
             <Link

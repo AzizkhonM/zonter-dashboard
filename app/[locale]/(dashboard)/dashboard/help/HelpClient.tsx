@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { toast } from "sonner";
+import { MAX_MESSAGE_LENGTH, MAX_SUBJECT_LENGTH } from "@/lib/support-request";
 
 export default function HelpClient() {
   const t = useTranslations("Dashboard");
@@ -299,6 +300,7 @@ export default function HelpClient() {
                   type="text"
                   value={supportSubject}
                   onChange={(e) => setSupportSubject(e.target.value)}
+                  maxLength={MAX_SUBJECT_LENGTH}
                   disabled={sendingSupport}
                 />
               </div>
@@ -312,6 +314,7 @@ export default function HelpClient() {
                   className="input support-textarea"
                   value={supportMessage}
                   onChange={(e) => setSupportMessage(e.target.value)}
+                  maxLength={MAX_MESSAGE_LENGTH}
                   disabled={sendingSupport}
                   rows={5}
                 />
