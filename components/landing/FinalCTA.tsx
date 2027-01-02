@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 export default function FinalCTA() {
   const t = useTranslations("Landing.finalCta");
@@ -95,7 +95,7 @@ export default function FinalCTA() {
             </Link>
 
             <Link
-              href="/register?create=organization"
+              href="/register"
               className="inline-flex h-12 items-center justify-center rounded-lg border border-[#2e3742] bg-[#11151b]/90 px-7 text-sm font-semibold text-[#f3f4f6] transition-colors hover:bg-[#171c24]"
             >
               {t("createOrganization")}

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 export default function Footer() {
   const t = useTranslations("Landing.footer");
@@ -25,7 +25,7 @@ export default function Footer() {
           </div>
 
           {/* Links */}
-          <div className="grid grid-cols-2 gap-x-16 gap-y-8 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-16 gap-y-8">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#f97316]">
                 {t("product.title")}
@@ -73,28 +73,6 @@ export default function Footer() {
                   className="text-sm text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
                 >
                   {t("resources.register")}
-                </Link>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#f97316]">
-                {t("legal.title")}
-              </p>
-
-              <div className="mt-4 flex flex-col gap-3">
-                <Link
-                  href="/privacy"
-                  className="text-sm text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
-                >
-                  {t("legal.privacy")}
-                </Link>
-
-                <Link
-                  href="/terms"
-                  className="text-sm text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
-                >
-                  {t("legal.terms")}
                 </Link>
               </div>
             </div>

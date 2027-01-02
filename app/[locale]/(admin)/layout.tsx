@@ -2,8 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
-import { usePathname } from "next/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import AdminLang from "@/components/AdminLang";
 
 interface AdminLayoutProps {
@@ -190,82 +189,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             <div className="admin-sidebar-divider" />
 
             <Link
-              href="/admin/users"
-              className={`admin-nav-item ${
-                pathname.startsWith("/admin/users")
-                  ? "admin-nav-item-active"
-                  : ""
-              }`}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="9"
-                  cy="8"
-                  r="3"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <path
-                  d="M3.5 20c.6-3.2 2.4-5 5.5-5s4.9 1.8 5.5 5"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M16 11c2.5 0 4 1.5 4.5 4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M16 5.5a2.5 2.5 0 0 1 0 5"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-              </svg>
-
-              <span>{t("users")}</span>
-            </Link>
-
-            <Link
-              href="/admin/reports"
-              className={`admin-nav-item ${
-                pathname.startsWith("/admin/reports")
-                  ? "admin-nav-item-active"
-                  : ""
-              }`}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M6 3h12v18H6z"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M9 8h6M9 12h6M9 16h4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-
-              <span>{t("reports")}</span>
-            </Link>
-
-            <Link
               href="/admin/support-requests"
               className={`admin-nav-item ${
                 pathname.startsWith("/admin/support-requests")
@@ -291,70 +214,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               <span>{t("supportRequests")}</span>
             </Link>
 
-            <Link
-              href="/admin/feedback"
-              className={`admin-nav-item ${
-                pathname.startsWith("/admin/feedback")
-                  ? "admin-nav-item-active"
-                  : ""
-              }`}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 5.5C5 4.67 5.67 4 6.5 4h11c.83 0 1.5.67 1.5 1.5v8c0 .83-.67 1.5-1.5 1.5H11l-4 4v-4h-.5C5.67 15 5 14.33 5 13.5v-8Z"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M8.5 8h7M8.5 11h4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-
-              <span>{t("feedback")}</span>
-            </Link>
-
             <div className="admin-sidebar-spacer" />
-
-            <Link
-              href="/admin/settings"
-              className={`admin-nav-item ${
-                pathname.startsWith("/admin/settings")
-                  ? "admin-nav-item-active"
-                  : ""
-              }`}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <path
-                  d="m19 13 .1-1-.1-1 2-1.5-2-3.5-2.4 1a8 8 0 0 0-1.7-1L14.5 3h-5L9 6a8 8 0 0 0-1.7 1l-2.4-1-2 3.5L5 11a8 8 0 0 0 0 2l-2.1 1.5 2 3.5 2.4-1a8 8 0 0 0 1.7 1l.5 3h5l.5-3a8 8 0 0 0 1.7-1l2.4 1 2-3.5L19 13Z"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-              </svg>
-
-              <span>{t("settings")}</span>
-            </Link>
 
             <div className="admin-sidebar-divider" />
 
