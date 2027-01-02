@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useTranslations } from "next-intl";
 
+// The model is not compressed, so no Draco or Meshopt decoder is needed. Both
+// calls share one cached model and must use the same settings.
 function C4Model({ rotation }: { rotation: number }) {
-  const { scene } = useGLTF("/c4_bomb.glb");
+  const { scene } = useGLTF("/c4_bomb.glb", false, false);
 
   return (
     <primitive
@@ -18,7 +20,7 @@ function C4Model({ rotation }: { rotation: number }) {
   );
 }
 
-useGLTF.preload("/c4_bomb.glb");
+useGLTF.preload("/c4_bomb.glb", false, false);
 
 export default function TournamentLifecycle() {
   const t = useTranslations("Landing.lifecycle");
@@ -163,7 +165,7 @@ export default function TournamentLifecycle() {
 
               <C4Model rotation={rotation} />
 
-              <Environment preset="studio" />
+              <Environment files="/studio_small_03_1k.hdr" />
             </Canvas>
           </div>
         </div>
