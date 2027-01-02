@@ -89,14 +89,6 @@ export default async function Dashboard({ params }: ProtectedPageProps) {
                 linkText={t("main.buttoncreateorg")}
                 highlight
               />
-
-              <ActionCard
-                icon="↗"
-                title={t("main.joinorg")}
-                description={t("main.underjoinorg")}
-                href="/dashboard/invitations"
-                linkText={t("main.buttonjoinorg")}
-              />
             </div>
           </>
         )}
