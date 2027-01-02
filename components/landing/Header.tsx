@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import LocaleLanding from "../LocaleLanding";
 import { LocaleLanding2 } from "../LocaleLanding2";
-import { usePathname } from "next/navigation";
 
 export default function Header() {
   const t = useTranslations("Landing.header");
@@ -33,16 +32,6 @@ export default function Header() {
   }, [menuOpen]);
 
   const closeMenu = () => setMenuOpen(false);
-  const pathname = usePathname();
-
-  const locale = pathname.startsWith("/en")
-    ? "en"
-    : pathname.startsWith("/ru")
-    ? "ru"
-    : "uz";
-
-  const loginHref = locale === "uz" ? "/login" : `/${locale}/login`;
-  const registerHref = locale === "uz" ? "/register" : `/${locale}/register`;
 
   return (
     <>
@@ -73,13 +62,6 @@ export default function Header() {
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-8 lg:flex">
             <Link
-              href="#product"
-              className="text-sm text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
-            >
-              {t("product")}
-            </Link>
-
-            <Link
               href="#features"
               className="text-sm text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
             >
@@ -99,14 +81,14 @@ export default function Header() {
             <LocaleLanding2 />
 
             <Link
-              href={loginHref}
+              href="/login"
               className="text-sm font-medium text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
             >
               {t("login")}
             </Link>
 
             <Link
-              href={registerHref}
+              href="/register"
               className="rounded-lg bg-[#f97316] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#fb923c]"
             >
               {t("getStarted")}
@@ -155,14 +137,6 @@ export default function Header() {
         <div className="flex min-h-full flex-col px-6 pb-8 pt-28 sm:px-8">
           <nav className="flex flex-col">
             <Link
-              href="#product"
-              onClick={closeMenu}
-              className="border-b border-[#232a34] py-5 text-2xl font-medium text-[#f3f4f6]"
-            >
-              {t("product")}
-            </Link>
-
-            <Link
               href="#features"
               onClick={closeMenu}
               className="border-b border-[#232a34] py-5 text-2xl font-medium text-[#f3f4f6]"
@@ -186,7 +160,7 @@ export default function Header() {
 
             <div className="flex gap-3">
               <Link
-                href={loginHref}
+                href="/login"
                 onClick={closeMenu}
                 className="flex h-12 flex-1 items-center justify-center rounded-lg border border-[#2e3742] text-sm font-semibold text-[#f3f4f6]"
               >
@@ -194,7 +168,7 @@ export default function Header() {
               </Link>
 
               <Link
-                href={registerHref}
+                href="/register"
                 onClick={closeMenu}
                 className="flex h-12 flex-1 items-center justify-center rounded-lg bg-[#f97316] text-sm font-semibold text-white hover:bg-[#fb923c]"
               >

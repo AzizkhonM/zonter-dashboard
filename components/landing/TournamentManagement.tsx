@@ -17,7 +17,10 @@ export default function TournamentManagement() {
   ];
 
   return (
-    <section className="relative overflow-hidden border-t border-[#232a34] bg-[#0f1115]">
+    <section
+      id="features"
+      className="relative overflow-hidden border-t border-[#232a34] bg-[#0f1115]"
+    >
       {/* Background glow */}
       <div
         aria-hidden

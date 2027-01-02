@@ -20,7 +20,7 @@ vi.mock("react", async (original) => ({
   },
   useEffect: (effect: () => unknown) => void effect(),
 }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => page.router, Link: "a" }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => page.router, usePathname: () => page.path, Link: "a" }));
 vi.mock("next/navigation", () => ({ useRouter: () => page.router, usePathname: () => page.path }));
 vi.mock("next-intl", async (original) => ({
   ...(await original<object>()),
