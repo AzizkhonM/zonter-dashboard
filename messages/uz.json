@@ -43,6 +43,8 @@
       "eyebrow": "TURNIR JARAYONI",
       "title": "Tashkil qilishdan yakuniy natijagacha.",
       "description": "Turnirning har bir bosqichini bitta tizimda boshqaring.",
+      "modelCredit": "3D model: <model>C4 bomb | CS2</model>, muallif: Alex (alyax), litsenziya: <license>CC BY 4.0</license>. Hajmi, burilishi va yoritilishi ZONTER tomonidan sozlangan.",
+      "newTab": "yangi oynada ochiladi",
       "steps": {
         "create": {
           "number": "01",

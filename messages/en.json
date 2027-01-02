@@ -43,6 +43,8 @@
       "eyebrow": "TOURNAMENT LIFECYCLE",
       "title": "From setup to final result.",
       "description": "Manage every stage of your tournament in one system.",
+      "modelCredit": "3D model: <model>C4 bomb | CS2</model> by Alex (alyax), licensed under <license>CC BY 4.0</license>. Size, rotation and lighting set by ZONTER.",
+      "newTab": "opens in a new tab",
       "steps": {
         "create": {
           "number": "01",

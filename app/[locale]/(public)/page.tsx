@@ -3,6 +3,7 @@ import Header from "@/components/landing/Header";
 import Hero from "@/components/landing/Hero";
 import Problem from "@/components/landing/Problem";
 import TournamentLifecycle from "@/components/landing/TournamentLifecycle";
+import ModelCredit from "@/components/landing/ModelCredit";
 import TournamentManagement from "@/components/landing/TournamentManagement";
 import TeamsPlayers from "@/components/landing/TeamsPlayers";
 import MatchCenter from "@/components/landing/MatchCenter";
@@ -55,6 +56,7 @@ export default function Home() {
         <Hero />
         <Problem />
         <TournamentLifecycle />
+        <ModelCredit />
         <TournamentManagement />
         <TeamsPlayers />
         <MatchCenter />
