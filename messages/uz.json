@@ -827,6 +827,11 @@
     }
   },
   "common": {
+    "notFound": {
+      "title": "Sahifa topilmadi",
+      "description": "Siz izlagan sahifa mavjud emas yoki boshqa manzilga ko‘chirilgan.",
+      "home": "Bosh sahifaga qaytish"
+    },
     "errorPage": {
       "title": "Sahifa vaqtincha ishlamayapti",
       "description": "Sahifani yuklashda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.",
