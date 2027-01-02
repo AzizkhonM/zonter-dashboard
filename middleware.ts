@@ -1,5 +1,6 @@
 import createMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
+import { buildCsp, createNonce, CSP_REPORT_ONLY, isCspReportOnly } from "@/lib/csp";
 import { verifyToken } from "@/lib/jwt";
 import { logError } from "@/lib/safe-log";
 import { clearSessionCookie } from "@/lib/session-cookie";
@@ -41,6 +42,42 @@ function pathForAccessCheck(pathname: string) {
     .replace(/[\\/]+/g, "/");
 }
 
+/**
+ * Does the browser open an HTML page? Next.js also loads page data (RSC) from
+ * the same addresses with fetch. Anything unclear counts as not HTML.
+ */
+function asksForHtml({ headers }: NextRequest) {
+  const accept = headers.get("accept")?.toLowerCase() ?? "";
+  // Next.js removes the RSC header before the middleware, so the checks below
+  // must recognize page data without it too.
+  if (headers.has("rsc") || accept.includes("text/x-component")) return false;
+
+  // Older browsers do not send Sec-Fetch-Dest.
+  const destination = headers.get("sec-fetch-dest");
+  return destination ? destination === "document" : accept.includes("text/html");
+}
+
+/**
+ * Answers with the page in its language. On Vercel Preview it also adds the
+ * Report-Only policy. Next.js takes the nonce for its scripts from the request,
+ * the browser gets the policy from the response, so both need the same one.
+ */
+function localizedPage(req: NextRequest) {
+  if (!isCspReportOnly() || !asksForHtml(req)) return intlMiddleware(req);
+
+  const policy = buildCsp(createNonce());
+  const headers = new Headers(req.headers);
+  // Next.js would look for the nonce here first.
+  headers.delete("Content-Security-Policy");
+  headers.set(CSP_REPORT_ONLY, policy);
+
+  // next-intl passes these request headers on to the page.
+  const response = intlMiddleware(new NextRequest(req, { headers }));
+  const isRedirect = response.headers.has("location");
+  if (!isRedirect) response.headers.set(CSP_REPORT_ONLY, policy);
+  return response;
+}
+
 export default async function middleware(req: NextRequest) {
   const token = req.cookies.get("token")?.value;
 
@@ -73,7 +110,7 @@ export default async function middleware(req: NextRequest) {
       const response =
         isDashboardRoute || isAdminRoute
           ? NextResponse.redirect(new URL(`/${locale}/login`, req.url))
-          : intlMiddleware(req);
+          : localizedPage(req);
       clearSessionCookie(response.cookies);
       return response;
     }
@@ -116,7 +153,7 @@ export default async function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL(`/${locale}/login`, req.url));
     }
 
-    return intlMiddleware(req);
+    return localizedPage(req);
   }
 
   // ==========================================
@@ -132,7 +169,7 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(`/${locale}/dashboard`, req.url));
   }
 
-  return intlMiddleware(req);
+  return localizedPage(req);
 }
 
 export const config = {
