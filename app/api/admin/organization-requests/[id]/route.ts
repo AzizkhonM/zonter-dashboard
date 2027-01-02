@@ -1,69 +1,64 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { requireAdminApi } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
+import { logError } from "@/lib/safe-log";
 import { sendOrganizationEmail } from "@/lib/organization-email";
-
-function createSlugBase(name: string) {
-  return name
-    .normalize("NFKD")
-    .toLowerCase()
-    .trim()
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+import { createSlugBase } from "@/lib/organization-slug";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const headers = { "Cache-Control": "private, no-store" };
+
   try {
-    // 1. Authentication
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
-
-    if (!token) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    let decoded;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
-
-    if (!decoded?.userId) {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
-
-    // 2. SUPER_ADMIN only
-    if (decoded.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    // 1. SUPER_ADMIN only
+    const admin = await requireAdminApi();
+    if (admin instanceof Response) {
+      admin.headers.set("Cache-Control", headers["Cache-Control"]);
+      return admin;
     }
 
     const { id } = await params;
 
     if (!id) {
-      return NextResponse.json({ error: "REQUEST_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json(
+        { error: "REQUEST_NOT_FOUND" },
+        { status: 404, headers },
+      );
     }
 
-    // 3. Request body
+    // 2. Request body
     let body: {
-      action?: string;
-      reviewNote?: string;
-    };
+      action?: unknown;
+      reviewNote?: unknown;
+    } | null;
 
     try {
       body = await req.json();
     } catch {
+      body = null;
+    }
+
+    // Valid JSON can also be null, a list or plain text.
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return NextResponse.json(
         { error: "INVALID_REQUEST_BODY" },
-        { status: 400 },
+        { status: 400, headers },
+      );
+    }
+
+    // Both may be missing: the checks below decide when that is allowed.
+    if (
+      (body.action !== undefined && typeof body.action !== "string") ||
+      (body.reviewNote !== undefined && typeof body.reviewNote !== "string")
+    ) {
+      return NextResponse.json(
+        { error: "INVALID_REQUEST_BODY" },
+        { status: 400, headers },
       );
     }
 
@@ -71,18 +66,21 @@ export async function POST(
     const reviewNote = body.reviewNote?.trim() || null;
 
     if (action !== "approve" && action !== "reject") {
-      return NextResponse.json({ error: "INVALID_ACTION" }, { status: 400 });
-    }
-
-    // 4. Reject requires a reason
-    if (action === "reject" && !reviewNote) {
       return NextResponse.json(
-        { error: "REVIEW_NOTE_REQUIRED" },
-        { status: 400 },
+        { error: "INVALID_ACTION" },
+        { status: 400, headers },
       );
     }
 
-    // 5. Find request
+    // 3. Reject requires a reason
+    if (action === "reject" && !reviewNote) {
+      return NextResponse.json(
+        { error: "REVIEW_NOTE_REQUIRED" },
+        { status: 400, headers },
+      );
+    }
+
+    // 4. Find request
     const organizationRequest = await prisma.organizationRequest.findUnique({
       where: {
         id,
@@ -90,13 +88,16 @@ export async function POST(
     });
 
     if (!organizationRequest) {
-      return NextResponse.json({ error: "REQUEST_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json(
+        { error: "REQUEST_NOT_FOUND" },
+        { status: 404, headers },
+      );
     }
 
     if (organizationRequest.status !== "PENDING") {
       return NextResponse.json(
         { error: "REQUEST_ALREADY_REVIEWED" },
-        { status: 409 },
+        { status: 409, headers },
       );
     }
 
@@ -105,68 +106,66 @@ export async function POST(
     // =========================================================
 
     if (action === "reject") {
-      const result = await prisma.organizationRequest.updateMany({
-        where: {
-          id,
-          status: "PENDING",
-        },
-        data: {
-          status: "REJECTED",
-          reviewedById: decoded.userId,
-          reviewedAt: new Date(),
-          reviewNote,
-        },
-      });
-
-      if (result.count === 0) {
-        return NextResponse.json(
-          { error: "REQUEST_ALREADY_REVIEWED" },
-          { status: 409 },
-        );
-      }
-
-      const updatedRequest = await prisma.organizationRequest.findUnique({
-        where: {
-          id,
-        },
-        select: {
-          id: true,
-          status: true,
-          reviewedAt: true,
-          reviewNote: true,
-          userId: true,
-          name: true,
-          locale: true,
-        },
-      });
-
-      if (!updatedRequest) {
-        return NextResponse.json(
-          { error: "REQUEST_NOT_FOUND" },
-          { status: 404 },
-        );
-      }
-
-      const user = await prisma.user.findUnique({
-        where: {
-          id: updatedRequest.userId,
-        },
-        select: {
-          email: true,
-        },
-      });
-
-      if (user) {
-        await prisma.notification.create({
+      // Everything needed later is read here too, so nothing can fail between
+      // saving the review and answering. A failed read undoes the rejection.
+      const updatedRequest = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.organizationRequest.updateMany({
+          where: {
+            id,
+            status: "PENDING",
+          },
           data: {
-            userId: updatedRequest.userId,
-            type: "ORGANIZATION_REJECTED",
-            metadata: {
-              organizationName: updatedRequest.name,
-              reason: updatedRequest.reviewNote,
+            status: "REJECTED",
+            reviewedById: admin.userId,
+            reviewedAt: new Date(),
+            reviewNote,
+          },
+        });
+
+        if (count === 0) {
+          throw new Error("REQUEST_ALREADY_REVIEWED");
+        }
+
+        return tx.organizationRequest.findUniqueOrThrow({
+          where: {
+            id,
+          },
+          select: {
+            id: true,
+            status: true,
+            reviewedAt: true,
+            reviewNote: true,
+            name: true,
+            locale: true,
+            user: {
+              select: {
+                id: true,
+                email: true,
+              },
             },
           },
         });
+      });
+
+      // Without an account there is nobody to tell.
+      const { user } = updatedRequest;
+
+      if (user) {
+        // The review is already saved, so a failure here must not look like one.
+        try {
+          await prisma.notification.create({
+            data: {
+              userId: user.id,
+              type: "ORGANIZATION_REJECTED",
+              metadata: {
+                organizationName: updatedRequest.name,
+                reason: updatedRequest.reviewNote,
+              },
+            },
+          });
+        } catch (error) {
+          logError("REJECT_ORGANIZATION_NOTIFICATION_ERROR", error);
+        }
 
         try {
           await sendOrganizationEmail({
@@ -177,20 +176,23 @@ export async function POST(
             reason: updatedRequest.reviewNote,
           });
         } catch (error) {
-          console.error("REJECT ORGANIZATION EMAIL ERROR:", error);
+          logError("REJECT_ORGANIZATION_EMAIL_ERROR", error);
         }
       }
 
-      return NextResponse.json({
-        success: true,
-        action: "reject",
-        request: {
-          id: updatedRequest.id,
-          status: updatedRequest.status,
-          reviewedAt: updatedRequest.reviewedAt,
-          reviewNote: updatedRequest.reviewNote,
+      return NextResponse.json(
+        {
+          success: true,
+          action: "reject",
+          request: {
+            id: updatedRequest.id,
+            status: updatedRequest.status,
+            reviewedAt: updatedRequest.reviewedAt,
+            reviewNote: updatedRequest.reviewNote,
+          },
         },
-      });
+        { headers },
+      );
     }
 
     // =========================================================
@@ -199,14 +201,36 @@ export async function POST(
 
     const result = await prisma.$transaction(async (tx) => {
       /*
-       * Re-check inside transaction.
+       * 1. Approve the request, before anything else.
        *
-       * This protects against two admins trying to approve
-       * the same request at nearly the same time.
+       * The database lets only one review change a PENDING request; any other
+       * waits and then finds it reviewed. If a later step fails, the
+       * transaction also undoes this one.
        */
+      const { count } = await tx.organizationRequest.updateMany({
+        where: {
+          id,
+          status: "PENDING",
+          userId: { not: null },
+        },
+        data: {
+          status: "APPROVED",
+          reviewedById: admin.userId,
+          reviewedAt: new Date(),
+        },
+      });
+
       const currentRequest = await tx.organizationRequest.findUnique({
         where: {
           id,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+            },
+          },
         },
       });
 
@@ -214,12 +238,22 @@ export async function POST(
         throw new Error("REQUEST_NOT_FOUND");
       }
 
-      if (currentRequest.status !== "PENDING") {
+      if (count === 0 && currentRequest.status !== "PENDING") {
         throw new Error("REQUEST_ALREADY_REVIEWED");
       }
 
+      // An organization needs an owner.
+      const owner = currentRequest.user;
+
+      if (count === 0 || !owner) {
+        throw new Error("APPLICANT_NOT_FOUND");
+      }
+
       // Generate unique organization slug
-      const baseSlug = createSlugBase(currentRequest.name);
+      const baseSlug = createSlugBase(
+        currentRequest.name,
+        currentRequest.country,
+      );
 
       if (!baseSlug) {
         throw new Error("INVALID_SLUG");
@@ -246,7 +280,7 @@ export async function POST(
         counter++;
       }
 
-      // 1. Create Organization
+      // 2. Create Organization
       const organization = await tx.organization.create({
         data: {
           name: currentRequest.name,
@@ -263,47 +297,27 @@ export async function POST(
         },
       });
 
-      // 2. Create OWNER membership
-      const member = await tx.organizationMember.create({
+      // 3. Create OWNER membership
+      await tx.organizationMember.create({
         data: {
           organizationId: organization.id,
-          userId: currentRequest.userId,
+          userId: owner.id,
           role: "OWNER",
-        },
-      });
-
-      // 3. Approve request
-      const updatedRequest = await tx.organizationRequest.update({
-        where: {
-          id: currentRequest.id,
-        },
-        data: {
-          status: "APPROVED",
-          reviewedById: decoded.userId,
-          reviewedAt: new Date(),
         },
       });
 
       return {
         organization,
-        member,
-        request: updatedRequest,
+        owner,
+        request: currentRequest,
       };
     });
 
-    const owner = await prisma.user.findUnique({
-      where: {
-        id: result.request.userId,
-      },
-      select: {
-        email: true,
-      },
-    });
-
-    if (owner) {
+    // The review is already saved, so a failure here must not look like one.
+    try {
       await prisma.notification.create({
         data: {
-          userId: result.request.userId,
+          userId: result.owner.id,
           organizationId: result.organization.id,
           type: "ORGANIZATION_APPROVED",
           metadata: {
@@ -311,54 +325,68 @@ export async function POST(
           },
         },
       });
-
-      try {
-        await sendOrganizationEmail({
-          email: owner.email,
-          organizationName: result.organization.name,
-          locale: result.organization.locale.toLowerCase() as
-            "uz" | "en" | "ru",
-          type: "APPROVED",
-        });
-      } catch (error) {
-        console.error("APPROVE ORGANIZATION EMAIL ERROR:", error);
-      }
+    } catch (error) {
+      logError("APPROVE_ORGANIZATION_NOTIFICATION_ERROR", error);
     }
 
-    return NextResponse.json({
-      success: true,
-      action: "approve",
-      organization: {
-        id: result.organization.id,
-        name: result.organization.name,
-        slug: result.organization.slug,
+    try {
+      await sendOrganizationEmail({
+        email: result.owner.email,
+        organizationName: result.organization.name,
+        locale: result.organization.locale.toLowerCase() as "uz" | "en" | "ru",
+        type: "APPROVED",
+      });
+    } catch (error) {
+      logError("APPROVE_ORGANIZATION_EMAIL_ERROR", error);
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        action: "approve",
+        organization: {
+          id: result.organization.id,
+          name: result.organization.name,
+          slug: result.organization.slug,
+        },
+        request: {
+          id: result.request.id,
+          status: result.request.status,
+          reviewedAt: result.request.reviewedAt,
+        },
       },
-      request: {
-        id: result.request.id,
-        status: result.request.status,
-        reviewedAt: result.request.reviewedAt,
-      },
-    });
+      { headers },
+    );
   } catch (error) {
-    console.error("REVIEW ORGANIZATION REQUEST ERROR:", error);
+    logError("REVIEW_ORGANIZATION_REQUEST_ERROR", error);
 
     if (error instanceof Error) {
       if (error.message === "REQUEST_NOT_FOUND") {
         return NextResponse.json(
           { error: "REQUEST_NOT_FOUND" },
-          { status: 404 },
+          { status: 404, headers },
         );
       }
 
       if (error.message === "REQUEST_ALREADY_REVIEWED") {
         return NextResponse.json(
           { error: "REQUEST_ALREADY_REVIEWED" },
-          { status: 409 },
+          { status: 409, headers },
+        );
+      }
+
+      if (error.message === "APPLICANT_NOT_FOUND") {
+        return NextResponse.json(
+          { error: "APPLICANT_NOT_FOUND" },
+          { status: 409, headers },
         );
       }
 
       if (error.message === "INVALID_SLUG") {
-        return NextResponse.json({ error: "INVALID_SLUG" }, { status: 400 });
+        return NextResponse.json(
+          { error: "INVALID_SLUG" },
+          { status: 400, headers },
+        );
       }
     }
 
@@ -369,10 +397,12 @@ export async function POST(
     ) {
       return NextResponse.json(
         { error: "ORGANIZATION_ALREADY_EXISTS" },
-        { status: 409 },
+        { status: 409, headers },
       );
     }
 
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }

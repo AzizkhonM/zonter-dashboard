@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import UserAvatar from "@/components/UserAvatar";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { isPasswordTooLong } from "@/lib/account-rules";
 
 type User = {
   id: string;
@@ -55,8 +56,6 @@ export default function ProfilePage() {
           setUser(data.user);
           setName(data.user.name || "");
         }
-
-        console.log(data.user, "Profile haqida");
       } finally {
         setLoading(false);
       }
@@ -135,12 +134,13 @@ export default function ProfilePage() {
   }
 
   async function handleChangePassword() {
-    if (
-      currentPassword.length < 8 ||
-      newPassword.length < 8 ||
-      confirmNewPassword.length < 8
-    ) {
+    if (newPassword.length < 8 || confirmNewPassword.length < 8) {
       toast.error(t("profile.passwordErrors.minLength"));
+      return;
+    }
+
+    if (isPasswordTooLong(newPassword)) {
+      toast.error(t("profile.passwordErrors.maxLength"));
       return;
     }
 
@@ -174,6 +174,10 @@ export default function ProfilePage() {
 
           case "PASSWORD_TOO_SHORT":
             toast.error(t("profile.passwordErrors.minLength"));
+            break;
+
+          case "PASSWORD_TOO_LONG":
+            toast.error(t("profile.passwordErrors.maxLength"));
             break;
 
           case "PASSWORD_MISMATCH":
@@ -504,7 +508,7 @@ export default function ProfilePage() {
                   onClick={handleChangePassword}
                   disabled={
                     changingPassword ||
-                    currentPassword.length < 8 ||
+                    currentPassword.length === 0 ||
                     newPassword.length < 8 ||
                     confirmNewPassword.length < 8 ||
                     newPassword !== confirmNewPassword

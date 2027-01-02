@@ -1,9 +1,54 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { prisma } from "@/lib/prisma";
+import { hasLocale } from "next-intl";
+import { routing } from "@/i18n/routing";
+import { checkGoogleSignIn } from "@/lib/google-sign-in";
 import { signToken } from "@/lib/jwt";
+import { rememberGoogleSignIn } from "@/lib/pending-google";
+import {
+  clearPendingGoogleCookie,
+  clearSessionCookie,
+  setSessionCookie,
+} from "@/lib/session-cookie";
 import { cookies } from "next/headers";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { logError } from "@/lib/safe-log";
+
+/**
+ * Adds the language of the page where the sign-in began. Auth.js keeps that
+ * address in this cookie. Only a known language is taken from it.
+ */
+async function withLanguage(path: string) {
+  const store = await cookies();
+  const cookie =
+    store.get("__Secure-authjs.callback-url") ?? store.get("authjs.callback-url");
+  let locale: string | undefined;
+  try {
+    // The base only makes a path without a host readable.
+    const { pathname } = new URL(cookie?.value ?? "/", "http://localhost");
+    locale = pathname.split("/")[1];
+  } catch {}
+  return hasLocale(routing.locales, locale) && locale !== routing.defaultLocale
+    ? `/${locale}${path}`
+    : path;
+}
+
+/** The full address if it is on our own site, otherwise null. */
+function ownAddress(url: string, baseUrl: string) {
+  if (url.includes("\\")) return null; // Browsers read it as a slash.
+  try {
+    const target = url.startsWith("/") ? new URL(url, baseUrl) : new URL(url);
+    const own = new URL(baseUrl);
+    return target.protocol === own.protocol &&
+      target.host === own.host && // Includes the port.
+      !target.username &&
+      !target.password &&
+      !target.pathname.startsWith("//")
+      ? target.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -13,81 +58,41 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
 
+  // The default logger prints full error messages and provider details.
+  logger: {
+    error: (error) => logError("AUTHJS_ERROR", error),
+  },
+
   callbacks: {
-    async signIn({ user }) {
-      const email = user.email!;
-      const name = user.name ?? "";
+    async signIn(answer) {
+      const result = await checkGoogleSignIn(answer);
+      if (!result) return false;
+      const store = await cookies();
 
-      let dbUser = await prisma.user.findUnique({
-        where: { email },
-      });
-
-      if (!dbUser) {
-        dbUser = await prisma.user.create({
-          data: {
-            email,
-            name,
-            password: "",
-            isActive: true,
-            authProvider: "GOOGLE",
-          },
-        });
-      } else if (!dbUser.isActive) {
-        await prisma.user.update({
-          where: { email },
-          data: {
-            isActive: true,
-            authProvider: "GOOGLE",
-          },
-        });
-
-        dbUser = {
-          ...dbUser,
-          isActive: true,
-          authProvider: "GOOGLE",
-        };
+      // Nothing is saved until this person has confirmed their age.
+      if (!result.account) {
+        // Whoever was signed in here before must not stay signed in meanwhile.
+        clearSessionCookie(store);
+        await rememberGoogleSignIn(store, result.identity);
+        return withLanguage("/register/google");
       }
 
-      // Telegram notification
-      try {
-        await sendTelegramMessage(
-          `🔐 <b>User logged in</b>\n\n` +
-            `👤 <b>Name:</b> ${dbUser.name ?? "Unknown"}\n` +
-            `📧 <b>Email:</b> ${dbUser.email}\n` +
-            `🆔 <b>User ID:</b> <code>${dbUser.id}</code>\n` +
-            `🔑 <b>Provider:</b> Google`
-        );
-      } catch (error) {
-        console.error("Telegram notification failed:", error);
-      }
-
+      const dbUser = result.account;
       const token = await signToken({
         userId: dbUser.id,
         role: dbUser.role,
       });
 
-      const cookieStore = await cookies();
+      setSessionCookie(store, token);
+      clearPendingGoogleCookie(store);
 
-      cookieStore.set("token", token, {
-        httpOnly: true,
-        secure: false,
-        sameSite: "lax",
-        path: "/",
-      });
-
-      return dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
+      return withLanguage(
+        dbUser.role === "SUPER_ADMIN" ? "/admin" : "/dashboard"
+      );
     },
 
     async redirect({ url, baseUrl }) {
-      if (url.startsWith("/")) {
-        return `${baseUrl}${url}`;
-      }
-
-      if (url.startsWith(baseUrl)) {
-        return url;
-      }
-
-      return `${baseUrl}/dashboard`;
+      return ownAddress(url, baseUrl) ?? `${baseUrl}/dashboard`;
     },
   },
 });

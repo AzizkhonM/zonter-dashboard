@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { requireSession } from "@/lib/page-auth";
 import ArticleClient from "./ArticleClient";
 
 type Props = {
@@ -40,6 +41,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function HelpArticlePage({ params }: Props) {
+  await requireSession(params);
+
   const { slug } = await params;
 
   return <ArticleClient slug={slug} />;

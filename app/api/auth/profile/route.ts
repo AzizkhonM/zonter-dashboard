@@ -1,43 +1,17 @@
-import { verifyToken } from "@/lib/jwt";
+import { requireAccountApi } from "@/lib/page-auth";
 import { prisma } from "@/lib/prisma";
-import { cookies } from "next/headers";
+import { unexpectedError } from "@/lib/database-error";
+import { logError } from "@/lib/safe-log";
 import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
-    // 🍪 COOKIE
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
-
-    if (!token) {
-      return NextResponse.json(
-        { user: null, error: "UNAUTHORIZED" },
-        { status: 401 }
-      );
-    }
-
-    // 🔓 VERIFY TOKEN
-    let decoded: any;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json(
-        { user: null, error: "INVALID_TOKEN" },
-        { status: 401 }
-      );
-    }
-
-    if (!decoded?.userId) {
-      return NextResponse.json(
-        { user: null, error: "INVALID_TOKEN" },
-        { status: 401 }
-      );
-    }
+    const account = await requireAccountApi({ user: null });
+    if (account instanceof Response) return account;
 
     // 👤 GET PROFILE
     const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
+      where: { id: account.userId },
       select: {
         id: true,
         name: true,
@@ -61,11 +35,10 @@ export async function GET() {
       user,
     });
   } catch (err) {
-    console.error("💥 PROFILE ERROR:", err);
+    logError("AUTH_PROFILE_ERROR", err);
 
-    return NextResponse.json(
-      { user: null, error: "SERVER_ERROR" },
-      { status: 500 }
-    );
+    const { error, status } = unexpectedError(err);
+
+    return NextResponse.json({ user: null, error }, { status });
   }
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAdmin } from "@/lib/page-auth";
 import { prisma } from "@/lib/prisma";
 
 type Props = {
@@ -12,6 +13,13 @@ type Props = {
 export async function generateMetadata({
   params,
 }: Props): Promise<Metadata> {
+  // The name is private, and Next.js builds the title separately from the page.
+  if (!(await getAdmin())) {
+    return {
+      title: "Organization | Zonter",
+    };
+  }
+
   const { locale, slug } = await params;
 
   const organization = await prisma.organization.findUnique({

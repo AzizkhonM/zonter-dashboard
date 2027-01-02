@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
-import { cookies } from "next/headers";
+import { requireAdminApi } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
+import { logError } from "@/lib/safe-log";
 import { sendOrganizationEmail } from "@/lib/organization-email";
 
 type Params = {
@@ -15,24 +16,13 @@ const allowedStatuses = ["ACTIVE", "SUSPENDED", "ARCHIVED"] as const;
 type OrganizationStatus = (typeof allowedStatuses)[number];
 
 export async function GET(_request: Request, { params }: Params) {
+  const headers = { "Cache-Control": "private, no-store" };
+
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
-
-    if (!token) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    let decoded;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
-
-    if (!decoded?.userId || decoded.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    const admin = await requireAdminApi();
+    if (admin instanceof Response) {
+      admin.headers.set("Cache-Control", headers["Cache-Control"]);
+      return admin;
     }
 
     const { slug } = await params;
@@ -88,44 +78,38 @@ export async function GET(_request: Request, { params }: Params) {
     if (!organization) {
       return NextResponse.json(
         { error: "ORGANIZATION_NOT_FOUND" },
-        { status: 404 },
+        { status: 404, headers },
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      organization,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        organization,
+      },
+      { headers },
+    );
   } catch (error) {
-    console.error("GET ADMIN ORGANIZATION ERROR:", error);
+    logError("GET_ADMIN_ORGANIZATION_ERROR", error);
 
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }
 
 export async function PATCH(request: Request, { params }: Params) {
+  const headers = { "Cache-Control": "private, no-store" };
+
   try {
     // =========================================================
     // AUTHENTICATION
     // =========================================================
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value?.trim();
-
-    if (!token) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-
-    let decoded;
-
-    try {
-      decoded = await verifyToken(token);
-    } catch {
-      return NextResponse.json({ error: "INVALID_TOKEN" }, { status: 401 });
-    }
-
-    if (!decoded?.userId || decoded.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    const admin = await requireAdminApi();
+    if (admin instanceof Response) {
+      admin.headers.set("Cache-Control", headers["Cache-Control"]);
+      return admin;
     }
 
     // =========================================================
@@ -140,31 +124,14 @@ export async function PATCH(request: Request, { params }: Params) {
       },
       select: {
         id: true,
-        name: true,
         status: true,
-        locale: true,
-
-        members: {
-          where: {
-            role: "OWNER",
-          },
-          select: {
-            userId: true,
-            user: {
-              select: {
-                email: true,
-              },
-            },
-          },
-          take: 1,
-        },
       },
     });
 
     if (!organization) {
       return NextResponse.json(
         { error: "ORGANIZATION_NOT_FOUND" },
-        { status: 404 },
+        { status: 404, headers },
       );
     }
 
@@ -174,15 +141,21 @@ export async function PATCH(request: Request, { params }: Params) {
 
     let body: {
       status?: unknown;
+      expectedStatus?: unknown;
       reason?: unknown;
-    };
+    } | null;
 
     try {
       body = await request.json();
     } catch {
+      body = null;
+    }
+
+    // Valid JSON can also be null, a list or plain text.
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return NextResponse.json(
         { error: "INVALID_REQUEST_BODY" },
-        { status: 400 },
+        { status: 400, headers },
       );
     }
 
@@ -192,12 +165,38 @@ export async function PATCH(request: Request, { params }: Params) {
       typeof status !== "string" ||
       !allowedStatuses.includes(status as OrganizationStatus)
     ) {
-      return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400 });
+      return NextResponse.json(
+        { error: "INVALID_STATUS" },
+        { status: 400, headers },
+      );
     }
 
     const newStatus = status as OrganizationStatus;
 
+    // The status the administrator was looking at.
+    const expectedStatus = allowedStatuses.find(
+      (allowed) => allowed === body.expectedStatus,
+    );
+
+    if (!expectedStatus) {
+      return NextResponse.json(
+        { error: "INVALID_REQUEST_BODY" },
+        { status: 400, headers },
+      );
+    }
+
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+
+    // =========================================================
+    // OUTDATED PAGE
+    // =========================================================
+
+    if (organization.status !== expectedStatus) {
+      return NextResponse.json(
+        { error: "STATUS_CHANGED_CONCURRENTLY" },
+        { status: 409, headers },
+      );
+    }
 
     // =========================================================
     // SAME STATUS
@@ -206,7 +205,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (organization.status === newStatus) {
       return NextResponse.json(
         { error: "STATUS_ALREADY_SET" },
-        { status: 400 },
+        { status: 400, headers },
       );
     }
 
@@ -223,7 +222,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (!validTransitions[organization.status].includes(newStatus)) {
       return NextResponse.json(
         { error: "INVALID_STATUS_TRANSITION" },
-        { status: 400 },
+        { status: 400, headers },
       );
     }
 
@@ -232,29 +231,67 @@ export async function PATCH(request: Request, { params }: Params) {
     // =========================================================
 
     if ((newStatus === "SUSPENDED" || newStatus === "ARCHIVED") && !reason) {
-      return NextResponse.json({ error: "REASON_REQUIRED" }, { status: 400 });
+      return NextResponse.json(
+        { error: "REASON_REQUIRED" },
+        { status: 400, headers },
+      );
     }
 
     // =========================================================
     // UPDATE STATUS
     // =========================================================
 
-    const updatedOrganization = await prisma.organization.update({
-      where: {
-        id: organization.id,
-      },
-      data: {
-        status: newStatus,
-      },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        status: true,
-        locale: true,
-        updatedAt: true,
-      },
+    // Only if the status is still the expected one. Everything needed
+    // later is read here too: a failed read undoes the change.
+    const updatedOrganization = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.organization.updateMany({
+        where: {
+          id: organization.id,
+          status: expectedStatus,
+        },
+        data: {
+          status: newStatus,
+        },
+      });
+
+      if (count === 0) return null;
+
+      return tx.organization.findUniqueOrThrow({
+        where: {
+          id: organization.id,
+        },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          status: true,
+          locale: true,
+          updatedAt: true,
+
+          members: {
+            where: {
+              role: "OWNER",
+            },
+            select: {
+              userId: true,
+              user: {
+                select: {
+                  email: true,
+                },
+              },
+            },
+            take: 1,
+          },
+        },
+      });
     });
+
+    if (!updatedOrganization) {
+      return NextResponse.json(
+        { error: "STATUS_CHANGED_CONCURRENTLY" },
+        { status: 409, headers },
+      );
+    }
 
     // =========================================================
     // NOTIFICATION
@@ -284,7 +321,7 @@ export async function PATCH(request: Request, { params }: Params) {
           };
 
     try {
-      const owner = organization.members[0];
+      const owner = updatedOrganization.members[0];
 
       if (owner) {
         await prisma.notification.create({
@@ -297,7 +334,7 @@ export async function PATCH(request: Request, { params }: Params) {
         });
       }
     } catch (error) {
-      console.error("ORGANIZATION STATUS NOTIFICATION ERROR:", error);
+      logError("ORGANIZATION_STATUS_NOTIFICATION_ERROR", error);
     }
 
     // =========================================================
@@ -305,7 +342,7 @@ export async function PATCH(request: Request, { params }: Params) {
     // =========================================================
 
     try {
-      const owner = organization.members[0]?.user;
+      const owner = updatedOrganization.members[0]?.user;
 
       if (owner?.email) {
         await sendOrganizationEmail({
@@ -326,26 +363,31 @@ export async function PATCH(request: Request, { params }: Params) {
         });
       }
     } catch (error) {
-      console.error("ORGANIZATION STATUS EMAIL ERROR:", error);
+      logError("ORGANIZATION_STATUS_EMAIL_ERROR", error);
     }
 
     // =========================================================
     // RESPONSE
     // =========================================================
 
-    return NextResponse.json({
-      success: true,
-      organization: {
-        id: updatedOrganization.id,
-        name: updatedOrganization.name,
-        slug: updatedOrganization.slug,
-        status: updatedOrganization.status,
-        updatedAt: updatedOrganization.updatedAt,
+    return NextResponse.json(
+      {
+        success: true,
+        organization: {
+          id: updatedOrganization.id,
+          name: updatedOrganization.name,
+          slug: updatedOrganization.slug,
+          status: updatedOrganization.status,
+          updatedAt: updatedOrganization.updatedAt,
+        },
       },
-    });
+      { headers },
+    );
   } catch (error) {
-    console.error("PATCH ADMIN ORGANIZATION ERROR:", error);
+    logError("PATCH_ADMIN_ORGANIZATION_ERROR", error);
 
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    const { error: code, status } = unexpectedError(error);
+
+    return NextResponse.json({ error: code }, { status, headers });
   }
 }

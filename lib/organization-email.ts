@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { sendMail } from "@/lib/mailer";
 
 type Locale = "uz" | "en" | "ru";
 
@@ -12,14 +12,6 @@ type OrganizationEmailData = {
   type: OrganizationEmailType;
   reason?: string | null;
 };
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-});
 
 const content: Record<
   Locale,
@@ -525,7 +517,7 @@ export async function sendOrganizationEmail({
 }: OrganizationEmailData) {
   const localizedContent = content[locale][type];
 
-  await transporter.sendMail({
+  await sendMail({
     from: `"Zonter" <${process.env.GMAIL_USER}>`,
     to: email,
     subject: localizedContent.subject,

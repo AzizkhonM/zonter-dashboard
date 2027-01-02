@@ -310,17 +310,45 @@
     "PASSWORDS_DO_NOT_MATCH": "Parollar mos kelmadi",
     "USER_EXISTS": "Foydalanuvchi allaqachon mavjud",
     "INVALID_CREDENTIALS": "Email yoki parol noto‘g‘ri",
+    "ACCOUNT_INACTIVE": "Bu hisob faol emas. Unga kirib bo‘lmaydi.",
     "SERVER_ERROR": "Server xatosi yuz berdi",
+    "INVALID_REQUEST": "Noto‘g‘ri so‘rov.",
+    "NAME_TOO_SHORT": "Ism 4 va undan koʻp belgidan iborat boʻlishi lozim",
+    "INVALID_EMAIL": "Email notoʻgʻri formatda",
+    "PASSWORD_TOO_SHORT": "Parol 8 va undan koʻp belgidan iborat boʻlishi lozim",
+    "PASSWORD_TOO_LONG": "Parol juda uzun. Qisqaroq parol tanlang",
+    "AGE_CONFIRMATION_REQUIRED": "Iltimos, 18 yoshga to‘lganingizni tasdiqlang.",
+    "GOOGLE_SESSION_EXPIRED": "Google orqali kirish muddati tugadi. Iltimos, Google orqali qaytadan kiring.",
+    "GOOGLE_SIGN_IN_AGAIN": "Bu hisob oʻzgargan. Iltimos, Google orqali qaytadan kiring.",
+    "POLICY_CHANGED": "Tasdiqlash matni oʻzgargan. Iltimos, sahifani yangilang.",
+    "ACCOUNT_CHANGED": "Hisobga kirish holati o‘zgardi. Sahifani yangilang.",
+    "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
+    "confirmAge": {
+      "title": "Yoshingizni tasdiqlang",
+      "description": "Siz quyidagi hisob bilan kirgansiz:",
+      "submit": "Davom etish",
+      "logout": "Chiqish"
+    },
+    "googleConfirm": {
+      "title": "Oxirgi qadam",
+      "description": "Siz Google orqali quyidagi hisob bilan kirmoqdasiz:",
+      "submit": "Hisob yaratish",
+      "cancel": "Bekor qilish"
+    },
     "existing_otp": "Tasdiqlash kodi emailingizga allaqachon yuborilgan",
     "new_otp": "Yangi tasdiqlash kodi emailingizga yuborildi",
     "verifyTitle": "Emailni tasdiqlash",
     "verifySubtitle": "Emailingizga yuborilgan kodni kiriting",
+    "verifyingEmail": "Tasdiqlanayotgan email:",
     "6-digitCode": "6 xonali kodni kiriting",
     "codeExpiresIn": "Quyidagi vaqt ichida faol: ",
     "blockedUntil": "Quyidagi vaqtgacha bloklandingiz: ",
     "resendCode": "Kodni qayta joʻnatish",
     "NO_VERIFICATION_FOUND": "Tasdiqlash so‘rovi topilmadi",
+    "REGISTRATION_SESSION_EXPIRED": "Ro‘yxatdan o‘tish sessiyasi muddati tugagan. Iltimos, qaytadan ro‘yxatdan o‘ting.",
     "TOO_MANY_ATTEMPTS": "Juda ko‘p urinish qilindi. 10 daqiqadan so‘ng qayta urinib ko‘ring.",
+    "CODE_LIMIT_HOUR": "Bir soatda ko‘pi bilan 5 ta kod yuboriladi. Iltimos, keyinroq urinib ko‘ring.",
+    "CODE_LIMIT_DAY": "24 soatda ko‘pi bilan 10 ta kod yuboriladi. Iltimos, keyinroq urinib ko‘ring.",
     "CODE_EXPIRED": "Kodning amal qilish muddati tugagan. Iltimos, yangisini so‘rang.",
     "INVALID_CODE": "Noto‘g‘ri kod. Iltimos, qayta urinib ko‘ring.",
     "or": "yoki",
@@ -330,6 +358,7 @@
       "nameNoNumbers": "Ism raqamlarni oʻz ichiga olmasligi lozim",
       "email": "Email notoʻgʻri formatda",
       "password": "Parol 8 va undan koʻp belgidan iborat boʻlishi lozim",
+      "passwordTooLong": "Parol juda uzun. Qisqaroq parol tanlang",
       "confirmPassword": "Parollar bir xil emas"
     }
   },
@@ -400,6 +429,7 @@
       "passwordSuccess": "Parol muvaffaqiyatli o‘zgartirildi",
       "passwordErrors": {
         "minLength": "Parol kamida 8 ta belgidan iborat bo‘lishi kerak",
+        "maxLength": "Parol juda uzun. Qisqaroq parol tanlang",
         "mismatch": "Yangi parollar mos kelmaydi",
         "current": "Joriy parol noto‘g‘ri"
       }
@@ -439,12 +469,18 @@
       "errors": {
         "UNAUTHORIZED": "Avtorizatsiyadan o‘tish talab qilinadi.",
         "INVALID_TOKEN": "Sessiya yaroqsiz. Qaytadan kiring.",
+        "USER_NOT_FOUND": "Hisobingiz topilmadi. Qaytadan kiring.",
+        "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
+        "FORBIDDEN": "Hisobingiz faol emas, shuning uchun tashkilot yaratish so‘rovini yubora olmaysiz.",
+        "INVALID_REQUEST_BODY": "Forma ma’lumotlarini qayta ishlab bo‘lmadi. Sahifani yangilab, qayta urinib ko‘ring.",
         "PENDING_REQUEST_EXISTS": "Sizda allaqachon ko‘rib chiqilayotgan tashkilot so‘rovi mavjud.",
         "INVALID_NAME": "Tashkilot nomi noto‘g‘ri.",
         "INVALID_TYPE": "Tashkilot turini tanlang.",
         "INVALID_COUNTRY": "Mamlakatni tanlang.",
-        "INVALID_LOGO_TYPE": "Logo faqat PNG, JPEG yoki WebP formatida bo‘lishi mumkin.",
+        "INVALID_LOGO_TYPE": "Logo faylining tarkibi qo‘llab-quvvatlanadigan rasm formatiga mos emas. PNG, JPEG yoki WebP formatidagi rasm yuklang.",
         "LOGO_TOO_LARGE": "Logo hajmi 5 MB dan oshmasligi kerak.",
+        "NETWORK_ERROR": "Serverga ulanib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.",
+        "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Arizangiz allaqachon saqlangan bo‘lishi mumkin. Birozdan so‘ng qayta urinib ko‘ring.",
         "SERVER_ERROR": "Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring."
       },
       "success": {
@@ -554,10 +590,14 @@
         "error": "Xabarni yuborishda xatolik yuz berdi.",
         "errors": {
           "UNAUTHORIZED": "Avval tizimga kiring.",
+          "INVALID_TOKEN": "Sessiyangiz yaroqsiz yoki uning muddati tugagan. Qaytadan kiring.",
           "INVALID_REQUEST": "Noto‘g‘ri so‘rov.",
           "SUBJECT_TOO_SHORT": "Mavzu kamida 3 ta belgidan iborat bo‘lishi kerak.",
           "MESSAGE_TOO_SHORT": "Xabar kamida 10 ta belgidan iborat bo‘lishi kerak.",
           "USER_NOT_FOUND": "Foydalanuvchi topilmadi.",
+          "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
+          "FORBIDDEN": "Hisobingizga ruxsat yo‘q. Qaytadan kiring.",
+          "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Xabaringiz allaqachon yuborilgan bo‘lishi mumkin, qayta yuborish esa takroriy xabar yaratishi mumkin. Biroz kuting.",
           "SERVER_ERROR": "Xatolik yuz berdi. Keyinroq qayta urinib ko‘ring."
         }
       },
@@ -578,6 +618,7 @@
       "organizations": "Tashkilotlar",
       "users": "Foydalanuvchilar",
       "reports": "Shikoyatlar",
+      "supportRequests": "Qo‘llab-quvvatlash",
       "feedback": "Fikr-mulohazalar",
       "settings": "Sozlamalar",
       "logout": "Chiqish"
@@ -628,7 +669,8 @@
         "website": "Veb-sayt"
       },
       "values": {
-        "unnamedUser": "Nomsiz foydalanuvchi"
+        "unnamedUser": "Nomsiz foydalanuvchi",
+        "deletedUser": "O‘chirilgan hisob"
       },
       "modal": {
         "close": "Yopish"
@@ -685,6 +727,41 @@
         "unnamedOwner": "Nomsiz foydalanuvchi"
       }
     },
+    "supportRequests": {
+      "title": "Qo‘llab-quvvatlash so‘rovlari",
+      "description": "Yordam sahifasidan yuborilgan xabarlarni o‘qing va yoping.",
+      "loading": "Yuklanmoqda...",
+      "error": "So‘rovlarni yuklab bo‘lmadi.",
+      "detailsError": "So‘rovni yuklab bo‘lmadi. Oynani yopib, qayta urinib ko‘ring.",
+      "empty": "So‘rovlar topilmadi.",
+      "deletedUser": "O‘chirilgan hisob",
+      "filters": {
+        "open": "Ochiq",
+        "closed": "Yopilgan",
+        "all": "Barchasi"
+      },
+      "fields": {
+        "subject": "Mavzu",
+        "sender": "Yuboruvchi",
+        "email": "Email",
+        "status": "Holati",
+        "created": "Qabul qilingan",
+        "closed": "Yopilgan"
+      },
+      "status": {
+        "open": "Ochiq",
+        "closed": "Yopilgan"
+      },
+      "actions": {
+        "back": "Orqaga",
+        "close": "So‘rovni yopish",
+        "closing": "Yopilmoqda..."
+      },
+      "toast": {
+        "closed": "So‘rov yopildi.",
+        "error": "So‘rovni yopib bo‘lmadi."
+      }
+    },
     "organizationDetails": {
       "title": "Tashkilot tafsilotlari",
       "description": "Tashkilot haqida batafsil ma’lumotlarni ko‘ring va boshqaring.",
@@ -693,9 +770,16 @@
       "errors": {
         "ORGANIZATION_NOT_FOUND": "Tashkilot topilmadi.",
         "UNAUTHORIZED": "Avtorizatsiya talab qilinadi.",
+        "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "INVALID_TOKEN": "Sessiya yaroqsiz.",
-        "SERVER_ERROR": "Serverda xatolik yuz berdi."
+        "SERVICE_UNAVAILABLE": "Xizmat vaqtincha ishlamayapti. Qayta urinishdan oldin sahifani yangilab, joriy holatni tekshiring.",
+        "SERVER_ERROR": "Serverda xatolik yuz berdi.",
+        "STATUS_CHANGED_CONCURRENTLY": "Boshqa administrator hozirgina bu tashkilot holatini o‘zgartirdi, shuning uchun sizning o‘zgarishingiz saqlanmadi. Qayta urinishdan oldin joriy holatni tekshiring.",
+        "STATUS_ALREADY_SET": "Tashkilot allaqachon shu holatda.",
+        "INVALID_STATUS_TRANSITION": "Tashkilotning joriy holatidan bunday o‘zgartirish mumkin emas.",
+        "REASON_REQUIRED": "Sababni kiriting.",
+        "INVALID_STATUS": "Tanlangan holat noto‘g‘ri."
       },
       "status": {
         "active": "Faol",
@@ -741,6 +825,11 @@
     }
   },
   "common": {
+    "errorPage": {
+      "title": "Sahifa vaqtincha ishlamayapti",
+      "description": "Sahifani yuklashda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.",
+      "retry": "Qayta urinish"
+    },
     "organization": {
       "types": {
         "company": "Kompaniya",
@@ -781,9 +870,11 @@
       "errors": {
         "UNAUTHORIZED": "Avtorizatsiya talab qilinadi.",
         "INVALID_TOKEN": "Sessiya yaroqsiz.",
+        "AGE_CONFIRMATION_REQUIRED": "Avval yoshingizni tasdiqlang. Davom etish uchun sahifani yangilang.",
         "FORBIDDEN": "Bu amal uchun ruxsatingiz yo‘q.",
         "REQUEST_NOT_FOUND": "Tashkilot so‘rovi topilmadi.",
         "REQUEST_ALREADY_REVIEWED": "Bu tashkilot so‘rovi allaqachon ko‘rib chiqilgan.",
+        "APPLICANT_NOT_FOUND": "Ariza beruvchining hisobi endi mavjud emas, shuning uchun so‘rovni tasdiqlab bo‘lmaydi.",
         "REVIEW_NOTE_REQUIRED": "Rad etish sababini kiriting.",
         "INVALID_ACTION": "Noto‘g‘ri amal.",
         "INVALID_REQUEST_BODY": "Noto‘g‘ri so‘rov ma’lumotlari.",

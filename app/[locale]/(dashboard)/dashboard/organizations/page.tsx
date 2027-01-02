@@ -1,5 +1,6 @@
-import { cookies } from "next/headers";
-import { verifyToken } from "@/lib/jwt";
+import { requireSession, type ProtectedPageProps } from "@/lib/page-auth";
+import { unexpectedError } from "@/lib/database-error";
+import { logError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -20,27 +21,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function OrganizationsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+export default async function OrganizationsPage({
+  params,
+}: ProtectedPageProps) {
+  const { userId } = await requireSession(params);
 
   const getTranslationKey = (
     options: readonly { value: string; translationKey: string }[],
     value: string | null,
   ) => options.find((option) => option.value === value)?.translationKey;
 
-  if (!token) {
-    return <div>Not authorized</div>;
-  }
-
   try {
-    const payload = await verifyToken(token);
-    const userId = payload.userId as string;
-
-    if (!userId) {
-      return <div>Invalid token</div>;
-    }
-
     const t = await getTranslations("Dashboard.organizations");
     const tCommon = await getTranslations("common");
 
@@ -675,8 +666,8 @@ export default async function OrganizationsPage() {
       </div>
     );
   } catch (error) {
-    console.error("Dashboard organizations error:", error);
-
-    return <div>Invalid token</div>;
+    logError("DASHBOARD_ORGANIZATIONS_ERROR", error);
+    // Shows app/[locale]/error.tsx, which offers to try again.
+    throw new Error(unexpectedError(error).error);
   }
 }
