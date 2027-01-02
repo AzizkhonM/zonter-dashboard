@@ -213,23 +213,13 @@ export default function DashboardShell({ children }: DashboardShellProps) {
 
           {/* Organization navigation */}
           {hasOrganizations && (
-            <>
-              <Link
-                href={withLocale("/dashboard/organizations")}
-                className="nav-link"
-                onClick={() => setOpen(false)}
-              >
-                <span>{t("sidebar.myorgs")}</span>
-              </Link>
-
-              <Link
-                href={withLocale("/dashboard/history")}
-                className="nav-link"
-                onClick={() => setOpen(false)}
-              >
-                <span>{t("sidebar.history")}</span>
-              </Link>
-            </>
+            <Link
+              href={withLocale("/dashboard/organizations")}
+              className="nav-link"
+              onClick={() => setOpen(false)}
+            >
+              <span>{t("sidebar.myorgs")}</span>
+            </Link>
           )}
 
           {/* Divider */}
@@ -258,27 +248,11 @@ export default function DashboardShell({ children }: DashboardShellProps) {
           </Link>
 
           <Link
-            href={withLocale("/dashboard/notifications")}
-            className="nav-link"
-            onClick={() => setOpen(false)}
-          >
-            <span>{t("sidebar.notifications")}</span>
-          </Link>
-
-          <Link
             href={withLocale("/dashboard/help")}
             className="nav-link"
             onClick={() => setOpen(false)}
           >
             <span>{t("sidebar.help")}</span>
-          </Link>
-
-          <Link
-            href={withLocale("/dashboard/settings")}
-            className="nav-link"
-            onClick={() => setOpen(false)}
-          >
-            <span>{t("sidebar.settings")}</span>
           </Link>
         </nav>
 

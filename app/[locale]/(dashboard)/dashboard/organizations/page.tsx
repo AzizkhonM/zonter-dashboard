@@ -172,14 +172,6 @@ export default async function OrganizationsPage({
                         {tCommon(`roles.${member.role.toLowerCase()}`)}
                       </span>
                     </div>
-
-                    <Link
-                      href={`/dashboard/organization/${organization.id}`}
-                      className="open-button"
-                    >
-                      {t("open")}
-                      <span>→</span>
-                    </Link>
                   </div>
                 </article>
               );
@@ -492,46 +484,6 @@ export default async function OrganizationsPage({
             font-weight: 500;
           }
 
-          .open-button {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            height: 32px;
-            padding: 0 12px;
-            border: 1px solid #292F38;
-            border-radius: 6px;
-            background: #14171C;
-            color: #D4D4D8;
-            font-size: 11px;
-            font-weight: 500;
-            text-decoration: none;
-            transition:
-              border-color 0.18s ease,
-              background 0.18s ease,
-              color 0.18s ease;
-          }
-
-          .open-button:hover {
-            border-color: #3A4450;
-            background: #191D23;
-            color: #F4F4F5;
-          }
-
-          .open-button span {
-            color: #71717A;
-            font-size: 14px;
-            line-height: 1;
-            transition:
-              color 0.18s ease,
-              transform 0.18s ease;
-          }
-
-          .open-button:hover span {
-            color: #A1A1AA;
-            transform: translateX(2px);
-          }
-
           .empty-state {
             min-height: 340px;
             display: flex;
@@ -656,10 +608,6 @@ export default async function OrganizationsPage({
 
             .card-bottom {
               align-items: flex-start;
-            }
-
-            .open-button {
-              flex: 0 0 auto;
             }
           }
         `}</style>
